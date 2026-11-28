@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.24)
+project(SecureBrowserDemo LANGUAGES C CXX)
+include(CTest)
+option(SB_BUILD_APP "Build the Linux Qt/CEF application" OFF)
+add_subdirectory(secure-browser-sdk)
+if(SB_BUILD_APP)
+    add_subdirectory(secure-browser-app)
+endif()

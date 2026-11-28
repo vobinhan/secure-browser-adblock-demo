@@ -1,0 +1,8 @@
+# This loopback host serves the demo advertisements.
+block-domain 127.0.0.2
+
+# This exact resource on the blocked host is required by the demo page.
+allow-url http://127.0.0.2:8765/essential.js
+
+# Example domain exception for your own rulesets:
+# allow-domain trusted.ads.example.test
