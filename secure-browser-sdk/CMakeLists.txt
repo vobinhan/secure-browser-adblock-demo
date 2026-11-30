@@ -5,8 +5,15 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 find_package(Threads REQUIRED)
 
-add_library(secure_browser_static STATIC src/adblock.cpp)
-add_library(secure_browser_shared SHARED src/adblock.cpp)
+set(SDK_SOURCES
+    src/api/sdk_api.cpp
+    src/api/adblock_api.cpp
+    src/adblock/engine.cpp
+    src/adblock/rule_parser.cpp
+    src/adblock/rule_matcher.cpp
+    src/adblock/url.cpp)
+add_library(secure_browser_static STATIC ${SDK_SOURCES})
+add_library(secure_browser_shared SHARED ${SDK_SOURCES})
 foreach(target secure_browser_static secure_browser_shared)
     target_compile_features(${target} PRIVATE cxx_std_17)
     target_include_directories(${target} PUBLIC

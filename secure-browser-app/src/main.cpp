@@ -24,19 +24,19 @@
 #include <memory>
 
 namespace {
-const QString demo_url = QStringLiteral("http://127.0.0.1:8765/");
+const QString DEMO_URL = QStringLiteral("http://127.0.0.1:8765/");
 
 class CefRuntime final : public CefApp, public CefBrowserProcessHandler {
 public:
     CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override { return this; }
-    void OnContextInitialized() override { ready = true; }
-    void OnBeforeCommandLineProcessing(const CefString& process_type,
-                                       CefRefPtr<CefCommandLine> command_line) override {
-        if (process_type.empty()) {
-            command_line->AppendSwitchWithValue("ozone-platform", "x11");
+    void OnContextInitialized() override { m_isReady = true; }
+    void OnBeforeCommandLineProcessing(const CefString& processType,
+                                       CefRefPtr<CefCommandLine> commandLine) override {
+        if (processType.empty()) {
+            commandLine->AppendSwitchWithValue("ozone-platform", "x11");
         }
     }
-    bool ready = false;
+    bool m_isReady = false;
 
 private:
     IMPLEMENT_REFCOUNTING(CefRuntime);
@@ -44,8 +44,8 @@ private:
 
 class BrowserWindow final : public QMainWindow {
 public:
-    BrowserWindow(sb_sdk_t* sdk, Display* display, bool smoke)
-        : sdk_(sdk), display_(display), smoke_(smoke), client_(new BrowserClient(sdk)) {
+    BrowserWindow(sb_sdk_t* sdk, Display* display, bool isSmokeTest)
+        : m_sdk(sdk), m_display(display), m_isSmokeTest(isSmokeTest), m_client(new BrowserClient(sdk)) {
         setWindowTitle(QStringLiteral("Secure Browser · AdBlock"));
         resize(1100, 740);
         auto* toolbar = addToolBar(QStringLiteral("Navigation"));
@@ -53,114 +53,114 @@ public:
         auto* back = toolbar->addAction(QStringLiteral("Back"));
         auto* forward = toolbar->addAction(QStringLiteral("Forward"));
         auto* reload = toolbar->addAction(QStringLiteral("Reload"));
-        address_ = new QLineEdit;
-        address_->setPlaceholderText(QStringLiteral("Enter a URL"));
-        address_->setClearButtonEnabled(true);
-        toolbar->addWidget(address_);
-        toggle_ = new QPushButton(QStringLiteral("AdBlock on"));
-        toggle_->setCheckable(true);
-        toggle_->setChecked(true);
-        toolbar->addWidget(toggle_);
-        auto* load_rules = toolbar->addAction(QStringLiteral("Load rules"));
-        count_ = new QLabel(QStringLiteral("  Blocked this session: 0  "));
-        toolbar->addWidget(count_);
-        status_ = new QLabel;
+        m_address = new QLineEdit;
+        m_address->setPlaceholderText(QStringLiteral("Enter a URL"));
+        m_address->setClearButtonEnabled(true);
+        toolbar->addWidget(m_address);
+        m_toggle = new QPushButton(QStringLiteral("AdBlock on"));
+        m_toggle->setCheckable(true);
+        m_toggle->setChecked(true);
+        toolbar->addWidget(m_toggle);
+        auto* loadRules = toolbar->addAction(QStringLiteral("Load rules"));
+        m_count = new QLabel(QStringLiteral("  Blocked this session: 0  "));
+        toolbar->addWidget(m_count);
+        m_status = new QLabel;
         auto* info = new QToolBar;
         info->setMovable(false);
-        info->addWidget(status_);
+        info->addWidget(m_status);
         addToolBar(Qt::BottomToolBarArea, info);
 
-        view_ = new QWidget;
-        view_->setAttribute(Qt::WA_NativeWindow);
-        view_->installEventFilter(this);
-        setCentralWidget(view_);
+        m_view = new QWidget;
+        m_view->setAttribute(Qt::WA_NativeWindow);
+        m_view->installEventFilter(this);
+        setCentralWidget(m_view);
 
-        connect(address_, &QLineEdit::returnPressed, this, [this] {
-            auto value = address_->text().trimmed();
+        connect(m_address, &QLineEdit::returnPressed, this, [this] {
+            auto value = m_address->text().trimmed();
             if (!value.contains(QStringLiteral("://"))) {
                 value.prepend(QStringLiteral("https://"));
             }
             const QUrl url(value, QUrl::StrictMode);
             if (url.isValid() && !url.host().isEmpty() &&
                 (url.scheme() == "http" || url.scheme() == "https") && url.userInfo().isEmpty()) {
-                navigate(url);
+                navigateToUrl(url);
             } else {
-                status_->setText(QStringLiteral("Enter a valid HTTP or HTTPS URL."));
+                m_status->setText(QStringLiteral("Enter a valid HTTP or HTTPS URL."));
             }
         });
         connect(back, &QAction::triggered, this, [this] {
-            if (browser_ && !closing_ && browser_->CanGoBack()) browser_->GoBack();
+            if (m_browser && !m_isClosing && m_browser->CanGoBack()) m_browser->GoBack();
         });
         connect(forward, &QAction::triggered, this, [this] {
-            if (browser_ && !closing_ && browser_->CanGoForward()) browser_->GoForward();
+            if (m_browser && !m_isClosing && m_browser->CanGoForward()) m_browser->GoForward();
         });
         connect(reload, &QAction::triggered, this, [this] {
-            if (browser_ && !closing_) browser_->ReloadIgnoreCache();
+            if (m_browser && !m_isClosing) m_browser->ReloadIgnoreCache();
         });
-        connect(toggle_, &QPushButton::toggled, this, [this](bool enabled) {
-            sb_adblock_set_enabled(sdk_, enabled);
-            toggle_->setText(enabled ? QStringLiteral("AdBlock on") : QStringLiteral("AdBlock off"));
-            if (browser_ && !closing_ && !smoke_) browser_->ReloadIgnoreCache();
+        connect(m_toggle, &QPushButton::toggled, this, [this](bool isEnabled) {
+            sb_adblock_set_enabled(m_sdk, isEnabled);
+            m_toggle->setText(isEnabled ? QStringLiteral("AdBlock on") : QStringLiteral("AdBlock off"));
+            if (m_browser && !m_isClosing && !m_isSmokeTest) m_browser->ReloadIgnoreCache();
         });
-        connect(load_rules, &QAction::triggered, this, [this] {
-            if (closing_) return;
+        connect(loadRules, &QAction::triggered, this, [this] {
+            if (m_isClosing) return;
             const auto file = QFileDialog::getOpenFileName(this, QStringLiteral("Load AdBlock rules"));
             if (file.isEmpty()) return;
             uint64_t line = 0;
-            const auto result = sb_adblock_load_rules(sdk_, QFile::encodeName(file).constData(), &line);
+            const auto result = sb_adblock_load_rules(m_sdk, QFile::encodeName(file).constData(), &line);
             if (result != SB_OK) {
                 QMessageBox::warning(this, QStringLiteral("Load rules"),
                     line != 0 ? QStringLiteral("Invalid rule at line %1.").arg(line)
                               : QStringLiteral("Could not load this rule file."));
                 return;
             }
-            if (browser_ && !closing_) browser_->ReloadIgnoreCache();
+            if (m_browser && !m_isClosing) m_browser->ReloadIgnoreCache();
         });
-        client_->on_address = [this](const std::string& url) {
-            address_->setText(QString::fromStdString(url));
+        m_client->m_onAddressChange = [this](const std::string& url) {
+            m_address->setText(QString::fromStdString(url));
         };
-        client_->on_title = [this](const std::string& title) {
-            if (smoke_ && title.starts_with("SB:")) {
-                QTimer::singleShot(0, this, [this, title] { check_smoke(title); });
+        m_client->m_onTitleChange = [this](const std::string& title) {
+            if (m_isSmokeTest && title.starts_with("SB:")) {
+                QTimer::singleShot(0, this, [this, title] { checkSmokeResult(title); });
             }
         };
-        client_->on_load_error = [this](const std::string& error) {
-            status_->setText(QString::fromStdString(error));
+        m_client->m_onLoadError = [this](const std::string& error) {
+            m_status->setText(QString::fromStdString(error));
         };
-        client_->on_closed = [this] {
-            browser_ = nullptr;
-            closing_ = true;
+        m_client->m_onClosed = [this] {
+            m_browser = nullptr;
+            m_isClosing = true;
             QTimer::singleShot(0, this, [this] { close(); });
         };
 
         auto* refresh = new QTimer(this);
         connect(refresh, &QTimer::timeout, this, [this, back, forward] {
             sb_adblock_stats_t stats{};
-            sb_adblock_get_stats(sdk_, &stats);
-            count_->setText(QStringLiteral("  Blocked this session: %1  ").arg(stats.blocked));
-            back->setEnabled(browser_ && !closing_ && browser_->CanGoBack());
-            forward->setEnabled(browser_ && !closing_ && browser_->CanGoForward());
+            sb_adblock_get_stats(m_sdk, &stats);
+            m_count->setText(QStringLiteral("  Blocked this session: %1  ").arg(stats.blocked));
+            back->setEnabled(m_browser && !m_isClosing && m_browser->CanGoBack());
+            forward->setEnabled(m_browser && !m_isClosing && m_browser->CanGoForward());
         });
         refresh->start(200);
     }
 
-    void start(const QUrl& url) {
+    void startBrowser(const QUrl& url) {
         CefWindowInfo window;
-        window.SetAsChild(static_cast<CefWindowHandle>(view_->winId()),
-                          CefRect(0, 0, pixel_width(), pixel_height()));
+        window.SetAsChild(static_cast<CefWindowHandle>(m_view->winId()),
+                          CefRect(0, 0, getPixelWidth(), getPixelHeight()));
         window.runtime_style = CEF_RUNTIME_STYLE_ALLOY;
         CefBrowserSettings settings;
-        const auto first_url = smoke_ ? demo_url + QStringLiteral("?phase=on") : url.toString(QUrl::FullyEncoded);
-        browser_ = CefBrowserHost::CreateBrowserSync(window, client_, first_url.toStdString(),
+        const auto firstUrl = m_isSmokeTest ? DEMO_URL + QStringLiteral("?phase=on") : url.toString(QUrl::FullyEncoded);
+        m_browser = CefBrowserHost::CreateBrowserSync(window, m_client, firstUrl.toStdString(),
                                                      settings, nullptr, nullptr);
-        if (!browser_) {
+        if (!m_browser) {
             qCritical("CEF failed to create the browser.");
-            finish(1);
-        } else if (smoke_) {
+            finishRun(1);
+        } else if (m_isSmokeTest) {
             QTimer::singleShot(25000, this, [this] {
-                if (!closing_) {
+                if (!m_isClosing) {
                     qCritical("Smoke test timed out waiting for fixture results.");
-                    finish(1);
+                    finishRun(1);
                 }
             });
         }
@@ -168,86 +168,86 @@ public:
 
 protected:
     bool eventFilter(QObject* object, QEvent* event) override {
-        if (object == view_ && event->type() == QEvent::Resize && browser_ && !closing_) {
-            const auto window = browser_->GetHost()->GetWindowHandle();
+        if (object == m_view && event->type() == QEvent::Resize && m_browser && !m_isClosing) {
+            const auto window = m_browser->GetHost()->GetWindowHandle();
             if (window) {
-                XResizeWindow(display_, window, pixel_width(), pixel_height());
-                XFlush(display_);
+                XResizeWindow(m_display, window, getPixelWidth(), getPixelHeight());
+                XFlush(m_display);
             }
         }
         return QMainWindow::eventFilter(object, event);
     }
 
     void closeEvent(QCloseEvent* event) override {
-        if (browser_) {
+        if (m_browser) {
             event->ignore();
-            if (!closing_) {
-                closing_ = true;
-                browser_->GetHost()->CloseBrowser(true);
+            if (!m_isClosing) {
+                m_isClosing = true;
+                m_browser->GetHost()->CloseBrowser(true);
             }
         } else {
             event->accept();
-            QApplication::exit(exit_code_);
+            QApplication::exit(m_exitCode);
         }
     }
 
 private:
-    int pixel_width() const { return qMax(1, qRound(view_->width() * view_->devicePixelRatioF())); }
-    int pixel_height() const { return qMax(1, qRound(view_->height() * view_->devicePixelRatioF())); }
+    int getPixelWidth() const { return qMax(1, qRound(m_view->width() * m_view->devicePixelRatioF())); }
+    int getPixelHeight() const { return qMax(1, qRound(m_view->height() * m_view->devicePixelRatioF())); }
 
-    void navigate(const QUrl& url) {
-        if (browser_ && !closing_) {
-            status_->clear();
-            browser_->GetMainFrame()->LoadURL(url.toString(QUrl::FullyEncoded).toStdString());
+    void navigateToUrl(const QUrl& url) {
+        if (m_browser && !m_isClosing) {
+            m_status->clear();
+            m_browser->GetMainFrame()->LoadURL(url.toString(QUrl::FullyEncoded).toStdString());
         }
     }
 
-    void check_smoke(const std::string& title) {
-        if (closing_) return;
+    void checkSmokeResult(const std::string& title) {
+        if (m_isClosing) return;
         sb_adblock_stats_t stats{};
-        sb_adblock_get_stats(sdk_, &stats);
-        if (phase_ == 0 && title == "SB:on:content=1,ad=0,essential=1" && stats.blocked == 1) {
+        sb_adblock_get_stats(m_sdk, &stats);
+        if (m_smokePhase == 0 && title == "SB:on:content=1,ad=0,essential=1" && stats.blocked == 1) {
             qInfo("PASS AdBlock ON: content and allowlisted script executed, ad blocked");
-            ++phase_;
-            toggle_->click();
-            navigate(QUrl(demo_url + QStringLiteral("?phase=off")));
-        } else if (phase_ == 1 && title == "SB:off:content=1,ad=1,essential=1" && stats.blocked == 1) {
+            ++m_smokePhase;
+            m_toggle->click();
+            navigateToUrl(QUrl(DEMO_URL + QStringLiteral("?phase=off")));
+        } else if (m_smokePhase == 1 && title == "SB:off:content=1,ad=1,essential=1" && stats.blocked == 1) {
             qInfo("PASS AdBlock OFF: ad executed and blocked counter stayed unchanged");
-            ++phase_;
-            toggle_->click();
-            navigate(QUrl(demo_url + QStringLiteral("?phase=on-again")));
-        } else if (phase_ == 2 && title == "SB:on-again:content=1,ad=0,essential=1" && stats.blocked == 2) {
+            ++m_smokePhase;
+            m_toggle->click();
+            navigateToUrl(QUrl(DEMO_URL + QStringLiteral("?phase=on-again")));
+        } else if (m_smokePhase == 2 && title == "SB:on-again:content=1,ad=0,essential=1" && stats.blocked == 2) {
             qInfo("PASS AdBlock ON again: ad blocked and counter incremented");
-            finish(0);
+            finishRun(0);
         } else {
             qCritical() << "Unexpected smoke result:" << QString::fromStdString(title)
                         << "blocked:" << stats.blocked;
-            finish(1);
+            finishRun(1);
         }
     }
 
-    void finish(int code) {
-        exit_code_ = code;
+    void finishRun(int code) {
+        m_exitCode = code;
         close();
     }
 
-    sb_sdk_t* const sdk_;
-    Display* const display_;
-    const bool smoke_;
-    CefRefPtr<BrowserClient> client_;
-    CefRefPtr<CefBrowser> browser_;
-    QWidget* view_ = nullptr;
-    QLineEdit* address_ = nullptr;
-    QPushButton* toggle_ = nullptr;
-    QLabel* count_ = nullptr;
-    QLabel* status_ = nullptr;
-    bool closing_ = false;
-    int exit_code_ = 0;
-    int phase_ = 0;
+    sb_sdk_t* const m_sdk;
+    Display* const m_display;
+    const bool m_isSmokeTest;
+    CefRefPtr<BrowserClient> m_client;
+    CefRefPtr<CefBrowser> m_browser;
+    QWidget* m_view = nullptr;
+    QLineEdit* m_address = nullptr;
+    QPushButton* m_toggle = nullptr;
+    QLabel* m_count = nullptr;
+    QLabel* m_status = nullptr;
+    bool m_isClosing = false;
+    int m_exitCode = 0;
+    int m_smokePhase = 0;
 };
 
 // Keep Qt startup in its own frame so it can retain stack protection.
-[[gnu::noinline]] int run_browser(int argc, char** argv, const CefRefPtr<CefRuntime>& runtime) {
+[[gnu::noinline]] int runBrowser(int argc, char** argv, const CefRefPtr<CefRuntime>& runtime) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "xcb");
     }
@@ -259,7 +259,7 @@ private:
     parser.setApplicationDescription(QStringLiteral("Qt/CEF AdBlock demo"));
     parser.addHelpOption();
     const QCommandLineOption rules(QStringLiteral("rules"), QStringLiteral("AdBlock rules file"), QStringLiteral("path"));
-    const QCommandLineOption start(QStringLiteral("url"), QStringLiteral("Initial website"), QStringLiteral("url"), demo_url);
+    const QCommandLineOption start(QStringLiteral("url"), QStringLiteral("Initial website"), QStringLiteral("url"), DEMO_URL);
     const QCommandLineOption smoke(QStringLiteral("smoke-test"), QStringLiteral("Run the local fixture and exit"));
     parser.addOptions({rules, start, smoke});
     parser.process(app);
@@ -276,10 +276,10 @@ private:
     }
     std::unique_ptr<sb_sdk_t, decltype(&sb_sdk_destroy)> sdk(handle, sb_sdk_destroy);
     const auto directory = QApplication::applicationDirPath();
-    const auto rule_file = parser.isSet(rules) ? parser.value(rules) : directory + "/adblock.rules";
+    const auto ruleFile = parser.isSet(rules) ? parser.value(rules) : directory + "/adblock.rules";
     uint64_t line = 0;
-    if (sb_adblock_load_rules(sdk.get(), QFile::encodeName(rule_file).constData(), &line) != SB_OK) {
-        qCritical() << "Could not load" << rule_file << "(invalid rule line, if applicable:" << line << ")";
+    if (sb_adblock_load_rules(sdk.get(), QFile::encodeName(ruleFile).constData(), &line) != SB_OK) {
+        qCritical() << "Could not load" << ruleFile << "(invalid rule line, if applicable:" << line << ")";
         return 2;
     }
 
@@ -302,17 +302,17 @@ private:
         BrowserWindow window(sdk.get(), x11->display(), parser.isSet(smoke));
         QTimer pump;
         pump.setTimerType(Qt::PreciseTimer);
-        bool started = false;
+        bool hasStarted = false;
         QObject::connect(&pump, &QTimer::timeout, &window, [&] {
             CefDoMessageLoopWork();
-            if (runtime->ready && !started) {
-                started = true;
+            if (runtime->m_isReady && !hasStarted) {
+                hasStarted = true;
                 window.show();
-                window.start(QUrl(parser.value(start)));
+                window.startBrowser(QUrl(parser.value(start)));
             }
         });
         QTimer::singleShot(15000, &window, [&] {
-            if (!started) {
+            if (!hasStarted) {
                 qCritical("Timed out initializing CEF.");
                 QApplication::exit(1);
             }
@@ -320,6 +320,7 @@ private:
         pump.start(10);
         result = app.exec();
     }
+    // Request adapters borrow the SDK handle until CEF has shut down.
     CefShutdown();
     return result;
 }
@@ -329,9 +330,9 @@ private:
 // return through this entry point with the new canary.
 NO_STACK_PROTECTOR int main(int argc, char** argv) {
     CefRefPtr<CefRuntime> runtime = new CefRuntime;
-    const int child_result = CefExecuteProcess(CefMainArgs(argc, argv), runtime, nullptr);
-    if (child_result >= 0) {
-        return child_result;
+    const int childResult = CefExecuteProcess(CefMainArgs(argc, argv), runtime, nullptr);
+    if (childResult >= 0) {
+        return childResult;
     }
-    return run_browser(argc, argv, runtime);
+    return runBrowser(argc, argv, runtime);
 }

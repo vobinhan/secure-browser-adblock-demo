@@ -1,0 +1,37 @@
+#pragma once
+
+#include "secure_browser/adblock.h"
+
+#include <atomic>
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <utility>
+
+namespace sb::adblock {
+struct RuleSet {
+    using Keys = std::unordered_set<std::string>;
+
+    Keys m_blockedDomains;
+    Keys m_allowedDomains;
+    Keys m_allowedUrls;
+};
+
+sb_status_t parseRuleFile(const char* path, uint64_t* lineError,
+                         std::shared_ptr<const RuleSet>& rules);
+sb_decision_t matchRequest(const RuleSet& rules, const sb_request_t& request);
+
+class RuleStore {
+public:
+    std::shared_ptr<const RuleSet> getSnapshot() const noexcept {
+        return std::atomic_load(&m_rules);
+    }
+
+    void publishSnapshot(std::shared_ptr<const RuleSet> rules) noexcept {
+        std::atomic_store(&m_rules, std::move(rules));
+    }
+
+private:
+    std::shared_ptr<const RuleSet> m_rules = std::make_shared<RuleSet>();
+};
+}

@@ -1,0 +1,70 @@
+@startuml sdk-lifecycle-class
+title SDK LLD · Vòng đời instance · Class
+!pragma layout smetana
+
+class "secure_browser.h" as Api <<C API>> {
+  +sb_sdk_create(config, sdk) : sb_status_t
+  +sb_sdk_destroy(sdk) : void
+  +sb_sdk_version() : const char*
+}
+class sb_sdk_config_t <<C struct>> {
+  +enable_adblock : int
+}
+class "sb_sdk (sb_sdk_t)" as Sdk <<opaque handle>> {
+  +sb_sdk(isAdBlockEnabled)
+  +m_adBlock : AdBlockEngine
+}
+class AdBlockEngine {
+  +AdBlockEngine(isEnabled)
+  -m_isEnabled : atomic<bool>
+  -m_rules : RuleStore
+}
+
+Api ..> sb_sdk_config_t : Cấu hình tùy chọn
+Api ..> Sdk : Tạo và hủy
+Sdk *-- AdBlockEngine : m_adBlock
+
+note right of Sdk
+  Caller sở hữu handle đã nhận.
+  Định nghĩa C++ nằm trong sdk_instance.h.
+end note
+@enduml
+
+@startuml sdk-lifecycle-sequence
+title SDK LLD · Vòng đời instance · Sequence
+actor "Caller" as Caller
+participant "sdk_api.cpp" as Api
+participant "sb_sdk" as Sdk
+participant "AdBlockEngine" as Engine
+
+Caller -> Api : sb_sdk_create(config, &handle)
+alt Không có con trỏ đầu ra
+  Api --> Caller : SB_ERROR_ARGUMENT
+else Đầu ra hợp lệ
+  Api -> Api : *sdk = nullptr
+  Api -> Api : Tính isAdBlockEnabled từ config
+  note right of Api : NULL config bật AdBlock mặc định.
+  alt Khởi tạo thành công
+    Api -> Sdk : make_unique<sb_sdk>(isAdBlockEnabled)
+    Sdk -> Engine : Khởi tạo cờ, snapshot rỗng và bộ đếm 0
+    Api -> Api : instance.release()
+    Api --> Caller : SB_OK và opaque handle
+  else Có exception
+    Api --> Caller : SB_ERROR_INTERNAL và handle NULL
+  end
+end
+
+opt Caller cần số phiên bản
+  Caller -> Api : sb_sdk_version()
+  Api --> Caller : "1.0.0"
+end
+
+opt Caller có handle
+  Caller -> Caller : Dừng và chờ mọi luồng đang dùng handle
+  Caller -> Api : sb_sdk_destroy(handle)
+  Api -> Sdk : delete
+  Sdk -> Engine : Hủy member
+  destroy Sdk
+  Api --> Caller : Kết thúc
+end
+@enduml

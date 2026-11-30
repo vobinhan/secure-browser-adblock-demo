@@ -1,0 +1,92 @@
+@startuml app-smoke-test-class
+title App LLD · Fixture và smoke test · Class
+!pragma layout smetana
+
+class "smoke_test.py" as Smoke <<Python module>> {
+  +main()
+}
+class "server.py" as Server <<Python module>> {
+  +start_fixtures()
+}
+class ThreadingHTTPServer <<Python>>
+class BaseHTTPRequestHandler <<Python>>
+class FixtureHandler {
+  +do_GET()
+  +respond(content_type, body, status)
+}
+class "PAGE" as Page <<HTML + JavaScript>> {
+  +loadScript(url)
+  +document.title : SB:phase:...
+}
+class BrowserWindow {
+  -m_isSmokeTest : bool
+  -m_smokePhase : int
+  -checkSmokeResult(title)
+  -finishRun(code)
+}
+class BrowserClient {
+  +OnTitleChange(browser, title)
+  +m_onTitleChange : function
+}
+
+Smoke ..> Server : Quản lý vòng đời fixture
+Smoke ..> BrowserWindow : Chạy executable với --smoke-test
+Server *-- "2" ThreadingHTTPServer : Hai địa chỉ loopback
+ThreadingHTTPServer ..> FixtureHandler : Handler mỗi request
+BaseHTTPRequestHandler <|-- FixtureHandler
+FixtureHandler ..> Page : Phản hồi GET /
+Page ..> BrowserClient : CEF phát sự kiện đổi title
+BrowserClient --> BrowserWindow : Callback UI
+@enduml
+
+@startuml app-smoke-test-sequence
+title App LLD · Fixture và smoke test · Sequence
+actor "Developer / CI" as Runner
+participant "smoke_test.py" as Smoke
+participant "server.py / FixtureHandler" as Server
+participant "BrowserWindow" as Window
+participant "CEF / Chromium" as Cef
+participant "RequestBridge" as Bridge
+participant BrowserClient as Client
+participant "SDK C API" as Api
+
+Runner -> Smoke : python3 smoke_test.py <binary>
+Smoke -> Server : start_fixtures()
+Server -> Server : Chạy hai HTTP server loopback
+Smoke -> Window : Chạy app với --smoke-test, timeout 60 giây
+
+loop Ba pha on, off, on-again
+  Window -> Cef : Tải /?phase=...
+  Cef -> Server : GET trang và content.js trên 127.0.0.1
+  Cef -> Bridge : Yêu cầu banner.js trên 127.0.0.2
+  alt AdBlock bật
+    Bridge --> Cef : RV_CANCEL
+  else AdBlock tắt
+    Bridge --> Cef : RV_CONTINUE
+    Cef -> Server : GET banner.js
+  end
+  Cef -> Server : GET essential.js theo ngoại lệ URL
+  Cef -> Cef : PAGE cập nhật banner và document.title = SB:...
+  Cef -> Client : OnTitleChange(browser, title)
+  Client -> Window : m_onTitleChange(title)
+  Window -> Window : Lên lịch checkSmokeResult(title)
+  Window -> Api : sb_adblock_get_stats(...)
+  Api --> Window : Bộ đếm
+  alt Pha hợp lệ và còn pha tiếp theo
+    Window -> Api : Bật/tắt qua nút AdBlock
+    Window -> Window : Điều hướng sang URL pha tiếp theo
+  else Pha cuối hợp lệ
+    Window -> Window : finishRun(0)
+  else Title hoặc bộ đếm sai
+    Window -> Window : finishRun(1)
+  end
+end
+
+note right of Window
+  Giá trị blocked kỳ vọng theo pha là 1, 1, 2.
+  Watchdog trong app báo lỗi nếu không nhận kết quả.
+end note
+Window --> Smoke : Mã thoát của app
+Smoke -> Server : Dừng server và join các luồng fixture
+Smoke --> Runner : Mã thoát
+@enduml

@@ -117,4 +117,4 @@ Xem [Thiết kế luồng](docs/design.md) để theo dõi các bước khởi t
 
 ## Kết quả xác minh
 
-Build SDK và app Qt/CEF đã thành công trên Debian 13 x86_64. Ba bài CTest đã qua. Bộ rule đi kèm được kiểm tra cùng các endpoint HTTP loopback và cho đúng chuỗi bộ đếm 1 → 1 → 2. Bài smoke test qua Chromium dừng khi khởi tạo vì môi trường thực thi chặn tạo Unix-domain socket. Chạy lệnh smoke test ở mục 4 trên máy X11 có hỗ trợ Unix socket để xác minh từ request CEF tới UI.
+Build SDK và app Qt/CEF đã thành công trên Linux x86_64. Ba bài CTest đã qua, gồm liên kết C API với thư viện tĩnh và động và xử lý đồng thời. Smoke test Chromium qua Xvfb cũng đã qua. Bộ rule đi kèm cho phép script nội dung và script có ngoại lệ, chặn banner khi bật AdBlock và cho đúng chuỗi bộ đếm 1 → 1 → 2.

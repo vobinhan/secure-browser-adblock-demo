@@ -11,13 +11,13 @@ class BrowserClient final : public CefClient,
                             public CefLoadHandler,
                             public CefRequestHandler {
 public:
-    explicit BrowserClient(sb_sdk_t* sdk) : sdk_(sdk) {}
+    explicit BrowserClient(sb_sdk_t* sdk) : m_sdk(sdk) {}
 
     // These callbacks are invoked on the CEF UI thread, which is the Qt thread.
-    std::function<void(const std::string&)> on_address;
-    std::function<void(const std::string&)> on_title;
-    std::function<void(const std::string&)> on_load_error;
-    std::function<void()> on_closed;
+    std::function<void(const std::string&)> m_onAddressChange;
+    std::function<void(const std::string&)> m_onTitleChange;
+    std::function<void(const std::string&)> m_onLoadError;
+    std::function<void()> m_onClosed;
 
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
@@ -37,6 +37,6 @@ public:
         const CefString&, bool&) override;
 
 private:
-    sb_sdk_t* const sdk_;
+    sb_sdk_t* const m_sdk;
     IMPLEMENT_REFCOUNTING(BrowserClient);
 };

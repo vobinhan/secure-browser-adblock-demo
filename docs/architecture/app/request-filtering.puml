@@ -1,0 +1,80 @@
+@startuml app-request-filtering-class
+title App LLD · Adapter chặn request · Class
+!pragma layout smetana
+
+class CefRequestHandler <<CEF>>
+class CefResourceRequestHandler <<CEF>>
+class BrowserClient {
+  -m_sdk : sb_sdk_t*
+  +GetResourceRequestHandler(...)
+}
+class RequestBridge {
+  -m_sdk : sb_sdk_t*
+  -m_initiator : string
+  -m_isDocumentBlocked : bool
+  +OnBeforeResourceLoad(...) : ReturnValue
+  +GetResourceHandler(...) : CefRefPtr<CefResourceHandler>
+}
+class "cef_request_adapter.cpp" as Adapter <<functions>> {
+  -mapResourceType(type) : sb_resource_type_t
+}
+class sb_request_t <<C struct>> {
+  +url : const char*
+  +source_url : const char*
+  +resource_type : sb_resource_type_t
+}
+class "SDK C API" as Api <<C API>> {
+  +sb_adblock_check_request(sdk, request, decision) : sb_status_t
+}
+class CefStreamResourceHandler <<CEF>>
+class CefByteReadHandler <<CEF>>
+
+CefRequestHandler <|-- BrowserClient
+CefResourceRequestHandler <|-- RequestBridge
+BrowserClient ..> RequestBridge : Tạo theo request
+RequestBridge ..> Adapter
+RequestBridge ..> sb_request_t : Dựng đầu vào
+RequestBridge ..> Api : Dùng handle mượn
+RequestBridge ..> CefStreamResourceHandler : Trả trang 403 nội bộ
+RequestBridge ..> CefByteReadHandler : Đọc BLOCKED_PAGE
+@enduml
+
+@startuml app-request-filtering-sequence
+title App LLD · Adapter chặn request · Sequence
+participant "CEF / Chromium" as Cef
+participant BrowserClient as Client
+participant RequestBridge as Bridge
+participant "SDK C API" as Api
+participant "Terminal" as Log
+participant "Máy chủ" as Server
+
+Cef -> Client : GetResourceRequestHandler(..., requestInitiator, ...)
+Client -> Bridge : new RequestBridge(m_sdk, initiator)
+Client --> Cef : RequestBridge
+Cef -> Bridge : OnBeforeResourceLoad(browser, frame, request, callback)
+Bridge -> Bridge : Đọc URL và loại tài nguyên, dựng sb_request_t
+Bridge -> Api : sb_adblock_check_request(m_sdk, &context, &decision)
+Api --> Bridge : Status và decision
+Bridge -> Bridge : isBlocked = status == SB_OK và decision == BLOCK
+opt Có browser và URL có host
+  Bridge -> Log : hostname BLOCKED hoặc hostname ALLOWED
+end
+Bridge -> Bridge : m_isDocumentBlocked = false
+
+alt Request được phép hoặc SDK trả lỗi
+  Bridge --> Cef : RV_CONTINUE
+  Cef -> Bridge : GetResourceHandler(...)
+  Bridge --> Cef : nullptr
+  opt Chromium cần tải qua mạng
+    Cef -> Server : Request HTTP(S)
+  end
+else Chặn tài nguyên hoặc iframe
+  Bridge --> Cef : RV_CANCEL
+else Chặn trang chính
+  Bridge -> Bridge : m_isDocumentBlocked = true
+  Bridge --> Cef : RV_CONTINUE
+  Cef -> Bridge : GetResourceHandler(...)
+  Bridge --> Cef : CefStreamResourceHandler với 403 và BLOCKED_PAGE
+  Cef -> Cef : Render thông báo Page blocked by AdBlock
+end
+@enduml

@@ -22,7 +22,7 @@ find_package(X11 REQUIRED)
 
 add_library(cef_runtime SHARED IMPORTED)
 set_target_properties(cef_runtime PROPERTIES IMPORTED_LOCATION "${CEF_LIB_RELEASE}")
-add_executable(secure_browser_demo src/main.cpp src/cef_bridge.cpp)
+add_executable(secure_browser_demo src/main.cpp src/cef_bridge.cpp src/cef_request_adapter.cpp)
 target_compile_features(secure_browser_demo PRIVATE cxx_std_20)
 target_include_directories(secure_browser_demo SYSTEM PRIVATE "${CEF_ROOT}")
 target_link_libraries(secure_browser_demo PRIVATE Qt6::Widgets X11::X11

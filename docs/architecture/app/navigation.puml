@@ -1,0 +1,94 @@
+@startuml app-navigation-class
+title App LLD · Điều hướng, resize và popup · Class
+!pragma layout smetana
+
+class BrowserWindow {
+  -m_browser : CefRefPtr<CefBrowser>
+  -m_address : QLineEdit*
+  -m_status : QLabel*
+  -m_view : QWidget*
+  -m_display : Display*
+  -navigateToUrl(url)
+  -getPixelWidth() : int
+  -getPixelHeight() : int
+  #eventFilter(object, event) : bool
+}
+class BrowserClient {
+  +OnAddressChange(browser, frame, url)
+  +OnLoadError(browser, frame, code, message, failedUrl)
+  +OnBeforePopup(...) : bool
+}
+class CefDisplayHandler <<CEF>>
+class CefLoadHandler <<CEF>>
+class CefLifeSpanHandler <<CEF>>
+class CefBrowser <<CEF>> {
+  +GoBack()
+  +GoForward()
+  +ReloadIgnoreCache()
+  +GetMainFrame()
+  +GetHost()
+}
+class CefFrame <<CEF>> {
+  +LoadURL(url)
+  +IsMain() : bool
+}
+class CefBrowserHost <<CEF>> {
+  +GetWindowHandle()
+}
+class "Xlib" as Xlib <<functions>> {
+  +XResizeWindow(display, window, width, height)
+  +XFlush(display)
+}
+
+CefDisplayHandler <|-- BrowserClient
+CefLoadHandler <|-- BrowserClient
+CefLifeSpanHandler <|-- BrowserClient
+BrowserClient --> BrowserWindow : Callback UI đã đăng ký
+BrowserWindow --> CefBrowser : CefRefPtr
+CefBrowser --> CefFrame : Main frame
+CefBrowser --> CefBrowserHost
+BrowserWindow ..> Xlib : Resize child X11
+@enduml
+
+@startuml app-navigation-sequence
+title App LLD · Điều hướng, resize và popup · Sequence
+actor "Người dùng" as User
+participant BrowserWindow as Window
+participant "CefBrowser / CefFrame" as Browser
+participant BrowserClient as Client
+participant Xlib
+
+User -> Window : Nhập URL và Enter
+Window -> Window : Trim, bổ sung https:// nếu thiếu scheme
+alt URL HTTP(S) hợp lệ, có host và không có user info
+  Window -> Window : navigateToUrl(url)
+  opt Có browser và chưa đóng
+    Window -> Browser : GetMainFrame()->LoadURL(URL đã encode)
+  end
+else URL không hợp lệ
+  Window -> Window : Hiện lỗi nhập URL
+end
+
+opt Browser cập nhật điều hướng hoặc báo lỗi
+  Browser -> Client : OnAddressChange / OnLoadError
+  opt Main frame và nếu là lỗi thì khác ERR_ABORTED
+    Client -> Window : m_onAddressChange(url) / m_onLoadError(message)
+    Window -> Window : Cập nhật thanh địa chỉ hoặc trạng thái
+  end
+end
+
+opt Back, Forward hoặc Reload
+  User -> Window : Bấm nút điều hướng
+  Window -> Browser : GoBack / GoForward nếu khả dụng, hoặc ReloadIgnoreCache
+end
+
+opt Resize native QWidget
+  Window -> Browser : GetHost()->GetWindowHandle()
+  Window -> Xlib : XResizeWindow theo devicePixelRatioF, sau đó XFlush
+end
+
+opt Chromium đề nghị mở cửa sổ mới
+  Browser -> Client : OnBeforePopup(...)
+  Client --> Browser : true, hủy popup
+end
+@enduml

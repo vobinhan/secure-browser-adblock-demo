@@ -1,5 +1,16 @@
 # Thiết kế luồng Secure Browser AdBlock
 
+## Sơ đồ PlantUML
+
+[HLD tổng quan](architecture/overview-hld.puml) mô tả luồng giữa hai thành phần `secure-browser-sdk` và `secure-browser-app` trong workspace hiện tại. Mỗi file LLD chứa một class diagram và một sequence diagram.
+
+| Thành phần | HLD | LLD |
+|---|---|---|
+| SDK | [Kiến trúc SDK](architecture/sdk/hld.puml) | [Vòng đời instance](architecture/sdk/lifecycle.puml), [nạp rule](architecture/sdk/rule-loading.puml), [đánh giá request](architecture/sdk/request-matching.puml), [bật/tắt và thống kê](architecture/sdk/adblock-state.puml) |
+| App | [Kiến trúc app](architecture/app/hld.puml) | [Khởi động và đóng](architecture/app/lifecycle.puml), [điều hướng, resize và popup](architecture/app/navigation.puml), [adapter request](architecture/app/request-filtering.puml), [điều khiển AdBlock](architecture/app/adblock-controls.puml), [fixture và smoke test](architecture/app/smoke-test.puml) |
+
+Để render cả bộ từ thư mục gốc, chạy `plantuml -tsvg "docs/architecture/**/*.puml"`.
+
 ## Kiến trúc
 
 ```mermaid
@@ -24,9 +35,12 @@ flowchart TB
 | Thành phần | Mã nguồn | Trách nhiệm |
 |---|---|---|
 | Qt Window | `secure-browser-app/src/main.cpp` | Điều hướng, nhúng cửa sổ Chromium, reload, bật/tắt, hiển thị bộ đếm |
-| CEF Bridge | `secure-browser-app/src/cef_bridge.cpp` | Ánh xạ request CEF sang C API và áp dụng quyết định |
-| C API | `secure-browser-sdk/include/secure_browser/` | Handle SDK, status, ngữ cảnh request, rules, cấu hình, thống kê |
-| AdBlock | `secure-browser-sdk/src/adblock.cpp` | Parse file, chuẩn hóa URL, so khớp rule, công bố bộ rule bất biến |
+| CEF client | [cef_bridge.cpp](../secure-browser-app/src/cef_bridge.cpp) | Callback vòng đời, địa chỉ, tiêu đề, lỗi tải trang và popup |
+| CEF request adapter | [cef_request_adapter.cpp](../secure-browser-app/src/cef_request_adapter.cpp) | Ánh xạ request sang C API, ghi log host và áp dụng quyết định |
+| C API | [Public headers](../secure-browser-sdk/include/secure_browser), [API implementation](../secure-browser-sdk/src/api) | Khai báo ABI, kiểm tra tham số, ánh xạ exception thành mã lỗi |
+| SDK instance | [sdk_instance.h](../secure-browser-sdk/src/sdk_instance.h) | Định nghĩa riêng của opaque handle, sở hữu AdBlock engine |
+| AdBlock engine | [engine.cpp](../secure-browser-sdk/src/adblock/engine.cpp) | Điều phối nạp rule, đánh giá request, bật/tắt và thống kê |
+| Rules và URL | [Thư mục AdBlock](../secure-browser-sdk/src/adblock) | Parser kiểm tra file, matcher đánh giá URL, store công bố snapshot. Parser và matcher dùng chung mã chuẩn hóa URL. |
 | Fixture | `secure-browser-app/demo/server.py` | Trang thử nghiệm và ba script với kết quả có thể quan sát |
 
 ## Khởi động và đóng app
@@ -74,7 +88,9 @@ sequenceDiagram
         R-->>A: Khớp URL ngoại lệ, domain ngoại lệ hoặc domain chặn
         A-->>B: ALLOW hoặc BLOCK và tăng bộ đếm
     end
-    alt BLOCK
+    alt BLOCK trang chính
+        B-->>C: Trả trang thông báo 403 nội bộ
+    else BLOCK tài nguyên hoặc iframe
         B-->>C: RV_CANCEL
     else ALLOW hoặc SDK trả lỗi
         B-->>C: RV_CONTINUE
@@ -84,6 +100,8 @@ sequenceDiagram
 CEF gọi `OnBeforeResourceLoad` trên IO thread. Adapter giữ dữ liệu request trong phạm vi cuộc gọi và chỉ dùng C API. Qt tự đọc bộ đếm mỗi 200 ms trên UI thread. Các bộ đếm dùng atomic và biểu thị số lần đánh giá trong phiên. Hai giá trị có thể được đọc ở hai thời điểm sát nhau.
 
 Thứ tự ở matcher là chuẩn hóa URL HTTP(S), xét ngoại lệ URL, xét ngoại lệ domain, xét domain chặn, rồi mặc định cho phép. Rule domain kiểm tra host chính xác và lần lượt tra suffix sau dấu chấm trong hash set. Quyết định demo dựa trên URL đích. Initiator và loại tài nguyên đã có trong ngữ cảnh để mở rộng chính sách.
+
+URL nằm ngoài cú pháp SDK hỗ trợ được cho phép. Request được đánh giá thành công tăng đúng một bộ đếm, kể cả request đi qua khi AdBlock tắt. Nếu C API trả lỗi khi kiểm tra request, adapter cho phép request tiếp tục. Log terminal in host và quyết định của từng request có liên kết với browser.
 
 ## Nạp lại rules và bật/tắt
 
@@ -109,3 +127,9 @@ Mỗi request giữ tham chiếu tới bộ rules mà nó đã đọc cho tới 
 | `http://127.0.0.2:8765/essential.js` | Script có ngoại lệ | Cho phép theo URL | Cho phép |
 
 Tài liệu CEF tham chiếu [CefResourceRequestHandler](https://cef-builds.spotifycdn.com/docs/154.0/classCefResourceRequestHandler.html) và [CEF Automated Builds](https://cef-builds.spotifycdn.com/index.html).
+
+## Điểm tích hợp Popup Blocker
+
+1. Mở rộng [`BrowserClient::OnBeforePopup`](../secure-browser-app/src/cef_bridge.cpp) để lấy URL của frame nguồn, URL đích, cờ thao tác người dùng và kiểu mở cửa sổ. Adapter ánh xạ kiểu CEF sang giá trị C của SDK. Callback hiện tại hủy popup để giữ vòng đời của demo một cửa sổ.
+2. Khi triển khai, khai báo API popup trong header mới dưới [public headers](../secure-browser-sdk/include/secure_browser), thêm wrapper kiểm tra tham số trong [`src/api`](../secure-browser-sdk/src/api), rồi chuyển dữ liệu sang policy trong module `src/popup`. Instance có thể sở hữu module đó trực tiếp trong [`sdk_instance.h`](../secure-browser-sdk/src/sdk_instance.h). Những trường cấu hình mới có thể dùng API riêng để giữ layout của `sb_sdk_config_t`.
+3. Dùng [test C API](../secure-browser-sdk/tests/adblock_test.c) làm mẫu để kiểm tra policy trên thư viện tĩnh và động, gồm popup từ thao tác người dùng, popup tự động và input thiếu. Dùng [fixture CEF](../secure-browser-app/demo/smoke_test.py) làm mẫu kiểm thử tích hợp cho luồng callback và vòng đời cửa sổ.

@@ -1,0 +1,56 @@
+@startuml sdk-adblock-state-class
+title SDK LLD · Bật/tắt và thống kê · Class
+!pragma layout smetana
+
+class "adblock_api.cpp" as Api <<C API>> {
+  +sb_adblock_set_enabled(sdk, isEnabled) : sb_status_t
+  +sb_adblock_get_stats(sdk, stats) : sb_status_t
+}
+class "sb_sdk (sb_sdk_t)" as Sdk <<opaque handle>>
+class AdBlockEngine {
+  -m_isEnabled : atomic<bool>
+  -m_blockedCount : atomic<uint64_t>
+  -m_allowedCount : atomic<uint64_t>
+  +setEnabled(isEnabled) : void
+  +getStats() : sb_adblock_stats_t
+}
+class sb_adblock_stats_t <<C struct>> {
+  +blocked : uint64_t
+  +allowed : uint64_t
+}
+Api ..> Sdk
+Api ..> sb_adblock_stats_t : Ghi đầu ra
+Sdk *-- AdBlockEngine
+AdBlockEngine ..> sb_adblock_stats_t : Trả giá trị
+@enduml
+
+@startuml sdk-adblock-state-sequence
+title SDK LLD · Bật/tắt và thống kê · Sequence
+actor "Caller" as Caller
+participant "AdBlock C API" as Api
+participant "AdBlockEngine" as Engine
+
+Caller -> Api : sb_adblock_set_enabled(sdk, isEnabled)
+alt Handle hợp lệ
+  Api -> Engine : setEnabled(isEnabled != 0)
+  Engine -> Engine : m_isEnabled.store(...)
+  Api --> Caller : SB_OK
+else Handle NULL
+  Api --> Caller : SB_ERROR_ARGUMENT
+end
+
+Caller -> Api : sb_adblock_get_stats(sdk, &stats)
+alt Handle và đầu ra hợp lệ
+  Api -> Engine : getStats()
+  Engine -> Engine : Đọc m_blockedCount và m_allowedCount
+  Engine --> Api : sb_adblock_stats_t
+  Api --> Caller : SB_OK và *stats
+else Thiếu handle hoặc đầu ra
+  Api --> Caller : SB_ERROR_ARGUMENT
+end
+
+note right of Engine
+  Bật/tắt giữ bộ đếm tích lũy của instance.
+  Hai bộ đếm được đọc riêng với memory_order_relaxed.
+end note
+@enduml

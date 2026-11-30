@@ -1,0 +1,38 @@
+@startuml sdk-hld
+title HLD Secure Browser SDK
+!pragma layout smetana
+left to right direction
+skinparam componentStyle rectangle
+
+component "App hoặc chương trình C/C++" as Caller
+artifact "File rule" as RuleFile
+
+package "secure-browser-sdk" {
+  interface "Public headers\ninclude/secure_browser" as Headers
+  component "C API wrappers\nsdk_api.cpp / adblock_api.cpp" as Api
+  component "Opaque instance\nsdk_instance.h" as Instance
+  package "AdBlock" {
+    component "AdBlockEngine\nCờ bật/tắt và bộ đếm atomic" as Engine
+    component "Rule parser" as Parser
+    component "Rule matcher" as Matcher
+    component "RuleStore\nImmutable RuleSet snapshot" as Store
+    component "Chuẩn hóa host và URL" as Url
+  }
+  artifact "CMake install/export\nSecureBrowser::static / SecureBrowser::shared" as Package
+  component "CTest\nC API tĩnh, động và concurrency" as Tests
+}
+
+Caller --> Headers : Gọi C API
+Headers -[dashed]-> Api : Khai báo các hàm export
+Api --> Instance : Tạo, truy cập, hủy
+Instance --> Engine : Sở hữu qua composition
+Engine --> Parser : Nạp rule
+Parser --> RuleFile : Đọc khi nạp
+Engine --> Store : Công bố / lấy snapshot
+Engine --> Matcher : Đánh giá request
+Parser --> Url : Chuẩn hóa rule
+Matcher --> Url : Chuẩn hóa request
+Package ..> Headers : Cài public headers
+Package ..> Api : Build và export hai target
+Tests --> Headers : Kiểm tra qua C API
+@enduml
