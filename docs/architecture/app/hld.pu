@@ -1,0 +1,63 @@
+@startuml app-hld
+!pragma layout smetana
+title HLD Secure Browser App
+top to bottom direction
+
+skinparam componentStyle rectangle
+skinparam linetype ortho
+
+actor "Người dùng" as User
+
+package "secure-browser-app · Linux x86_64, X11" {
+  package "Qt UI thread" {
+    component "main() / runBrowser()\nQApplication, profile tạm, SDK RAII" as Entry
+    component "CefRuntime\nKhởi tạo CEF với ozone-platform=x11" as Runtime
+    component "BrowserWindow\nĐịa chỉ, điều hướng, AdBlock, thống kê" as Window
+
+    Entry -down-> Runtime
+    Entry -right-> Window
+  }
+
+  package "Tích hợp CEF" {
+    component "CEF / Chromium\nCửa sổ con gắn vào QWidget X11" as CEF
+    component "BrowserClient\nCallback UI và tạo request handler" as Client
+    component "RequestBridge\nÁnh xạ request trên CEF IO thread" as Request
+
+    CEF -down-> Client
+    Client -down-> Request
+  }
+
+  note left of Entry
+    Nạp adblock.rules hoặc file --rules.
+    Bơm message loop và gọi CefShutdown.
+    Hủy SDK sau CefShutdown.
+  end note
+
+  note right of Window
+    Dùng handle SDK mượn để nạp lại rule,
+    bật/tắt AdBlock và đọc bộ đếm.
+  end note
+
+  note left of Request
+    BrowserClient tạo bridge cho từng request.
+    CEF gọi bridge trực tiếp trên IO thread.
+  end note
+}
+
+component "Website HTTP(S)" as Website <<external>>
+component "SDK C API\nSecureBrowser::static" as SDK <<external>>
+
+User -down-> Window
+Window -down-> CEF
+CEF -right-> Website
+Request -down-> SDK
+
+note right of Website
+  Smoke test
+  smoke_test.py chạy app với --smoke-test
+  và quản lý server.py.
+  CEF gửi HTTP đến fixture loopback tại
+  127.0.0.1:8765 và 127.0.0.2:8765.
+end note
+
+@enduml

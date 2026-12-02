@@ -2,14 +2,19 @@
 
 ## Sơ đồ PlantUML
 
-[HLD tổng quan](architecture/overview-hld.puml) mô tả luồng giữa hai thành phần `secure-browser-sdk` và `secure-browser-app` trong workspace hiện tại. Mỗi file LLD chứa một class diagram và một sequence diagram.
+[HLD tổng quan](architecture/overview-hld.pu) mô tả luồng giữa hai thành phần `secure-browser-sdk` và `secure-browser-app` trong workspace hiện tại. Mỗi file LLD chứa một class diagram và một sequence diagram.
 
 | Thành phần | HLD | LLD |
 |---|---|---|
 | SDK | [Kiến trúc SDK](architecture/sdk/hld.puml) | [Vòng đời instance](architecture/sdk/lifecycle.puml), [nạp rule](architecture/sdk/rule-loading.puml), [đánh giá request](architecture/sdk/request-matching.puml), [bật/tắt và thống kê](architecture/sdk/adblock-state.puml) |
-| App | [Kiến trúc app](architecture/app/hld.puml) | [Khởi động và đóng](architecture/app/lifecycle.puml), [điều hướng, resize và popup](architecture/app/navigation.puml), [adapter request](architecture/app/request-filtering.puml), [điều khiển AdBlock](architecture/app/adblock-controls.puml), [fixture và smoke test](architecture/app/smoke-test.puml) |
+| App | [Kiến trúc app](architecture/app/hld.pu) | [Khởi động và đóng](architecture/app/lifecycle.puml), [điều hướng, resize và popup](architecture/app/navigation.puml), [adapter request](architecture/app/request-filtering.puml), [điều khiển AdBlock](architecture/app/adblock-controls.puml), [fixture và smoke test](architecture/app/smoke-test.puml) |
 
-Để render cả bộ từ thư mục gốc, chạy `plantuml -tsvg "docs/architecture/**/*.puml"`.
+Chạy PlantUML từ thư mục gốc để render cả bộ sơ đồ.
+
+```bash
+plantuml -tsvg "docs/architecture/**/*.puml" \
+  docs/architecture/overview-hld.pu docs/architecture/app/hld.pu
+```
 
 ## Kiến trúc
 
