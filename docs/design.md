@@ -20,45 +20,80 @@ plantuml -tsvg "docs/architecture/**/*.puml" \
 
 ```mermaid
 flowchart TB
-    UI["Qt · Thanh địa chỉ, AdBlock, bộ đếm"]
-    Session["BrowserSession"]
-    CEF["CEF · Chromium"]
-    Bridge["CEF request bridge"]
-    AdBlock["cef/sdk · sdk::AdBlock"]
-    API["Public C API"]
-    Match["Đánh giá URL"]
-    Rules["Bộ rules bất biến"]
-    Stats["Bộ đếm atomic"]
-    UI --> Session
-    Session --> CEF
-    CEF --> Bridge
-    Bridge --> AdBlock
-    UI -->|"Bật/tắt, nạp rules, đọc thống kê"| AdBlock
-    AdBlock --> API
-    API --> Match
-    Match --> Rules
-    Match --> Stats
-    API --> Stats
+    subgraph APP["secure-browser-app"]
+        Entry["ui/main.cpp · Điểm vào"]
+        UI["MainWindow · Qt 6"]
+        Browser["BrowserSession"]
+        CEF["CefRuntime · CEF / Chromium"]
+        Bridge["BrowserClient · RequestBridge"]
+        Session["sdk::Session · Sở hữu handle"]
+        Adapter["sdk::AdBlock · Gọi C API"]
+        Entry --> UI
+        Entry --> Session
+        UI --> Browser
+        Browser --> CEF
+        CEF --> Bridge
+        Bridge --> Adapter
+        Session -->|"Sở hữu adapter"| Adapter
+        UI -->|"Bật/tắt, nạp rule, đọc thống kê"| Adapter
+    end
+    subgraph SDK["secure-browser-sdk"]
+        API["Public C API"]
+        Core["sb_sdk · Instance"]
+        Engine["AdBlockEngine"]
+        Matcher["Parser · Matcher · URL"]
+        Rules["RuleStore · Snapshot bất biến"]
+        Stats["Bộ đếm atomic"]
+        API --> Core
+        Core --> Engine
+        Engine --> Matcher
+        Engine --> Rules
+        Engine --> Stats
+    end
+    Session -->|"Tạo và hủy handle"| API
+    Adapter -->|"Các hàm sb_adblock_*"| API
 ```
 
-| Thành phần | Mã nguồn | Trách nhiệm |
-|---|---|---|
-| Điểm vào App | [main.cpp](../secure-browser-app/ui/main.cpp) | Khởi tạo Qt, SDK và CEF. Bơm message loop và shutdown. |
-| Form Qt | [mainwindow.ui](../secure-browser-app/ui/mainwindow.ui) | Bố cục cửa sổ, thanh điều hướng, vùng chứa Chromium và các nhãn |
-| Qt Window | [mainwindow.cpp](../secure-browser-app/ui/mainwindow.cpp) | Nối sự kiện, chuyển lệnh điều hướng, nạp rule, bật/tắt AdBlock và cập nhật bộ đếm |
-| Browser Manager | [browser_session.cpp](../secure-browser-app/cef/browser/browser_session.cpp) | Sở hữu client và browser của phiên, nhúng cửa sổ con X11, điều hướng, resize và đóng Chromium |
-| CEF runtime | [cef_runtime.cpp](../secure-browser-app/cef/runtime/cef_runtime.cpp) | Cấu hình tài nguyên và profile, khởi tạo CEF, báo khi context sẵn sàng |
-| Module CMake CEF | [cef.cmake](../secure-browser-app/cmake/cef.cmake) | Tìm gói CEF, build wrapper và liên kết tài nguyên runtime |
-| CEF client | [browser_client.cpp](../secure-browser-app/cef/client/browser_client.cpp) | Callback vòng đời, địa chỉ, lỗi tải trang và popup |
-| CEF request adapter | [cef_request_adapter.cpp](../secure-browser-app/cef/integration/cef_request_adapter.cpp) | Trích dữ liệu từ CEF, gọi adapter AdBlock, ghi log host và áp dụng quyết định |
-| SDK session | [session.cpp](../secure-browser-app/cef/sdk/session.cpp) | Sở hữu handle và khởi tạo adapter tính năng trong App |
-| Adapter AdBlock | [adblock.cpp](../secure-browser-app/cef/sdk/adblock/adblock.cpp) | Chuyển dữ liệu sang kiểu C API và cung cấp thao tác nạp rule, bật/tắt, đọc bộ đếm, kiểm tra request |
-| C API | [Public headers](../secure-browser-sdk/include/secure_browser), [API implementation](../secure-browser-sdk/src/api) | Khai báo ABI, kiểm tra tham số, ánh xạ exception thành mã lỗi |
-| SDK instance | [sdk_instance.h](../secure-browser-sdk/src/sdk_instance.h) | Định nghĩa riêng của opaque handle, sở hữu AdBlock engine |
-| AdBlock engine | [engine.cpp](../secure-browser-sdk/src/adblock/engine.cpp) | Điều phối nạp rule, đánh giá request, bật/tắt và thống kê |
-| Rules và URL | [Thư mục AdBlock](../secure-browser-sdk/src/adblock) | Parser kiểm tra file, matcher đánh giá URL, store công bố snapshot. Parser và matcher dùng chung mã chuẩn hóa URL. |
+## Đối chiếu với mục 4 của req.md
 
-Trong App, `cef/browser/` quản lý phiên Chromium và dùng `cef/client/` để đăng ký callback CEF. Client lấy request handler từ `cef/integration/`. Lớp tích hợp chuyển dữ liệu CEF sang adapter tính năng trong `cef/sdk/`, nơi gọi Public C API. `cef/runtime/` khởi tạo môi trường CEF cho các phiên browser.
+Sơ đồ yêu cầu mô tả cả hệ thống dự kiến. Bản demo hiện thực hóa đường đi của AdBlock, từ giao diện Qt và callback CEF đến C API và engine. Hai phần nằm trong cùng workspace và có thể build độc lập. [Mục 4. Kiến trúc hệ thống](../rule_coding/req.md#4-kiến-trúc-hệ-thống)
+
+### Scope của Secure Browser Application
+
+| Khối trong sơ đồ | Scope trong code hiện tại |
+|---|---|
+| **User → Qt 6 UI** | Form định nghĩa thanh địa chỉ, nút điều hướng, nút AdBlock, vùng hiển thị Chromium và nhãn thống kê. `MainWindow` nhận thao tác Qt, kiểm tra URL nhập, gọi `BrowserSession` để điều hướng và gọi `sdk::AdBlock` để điều khiển bộ lọc. Kết quả điều hướng và lỗi tải được đưa trở lại widget qua callback. [mainwindow.ui](../secure-browser-app/ui/mainwindow.ui) · [mainwindow.cpp](../secure-browser-app/ui/mainwindow.cpp#L14) |
+| **Điểm vào App** | `main()` xử lý đường vào của tiến trình CEF. `runBrowser()` tạo `QApplication`, chọn `--url` và `--rules`, tạo SDK session, rồi nối `BrowserSession` với `MainWindow`. Timer bơm message loop. Cùng scope này giữ SDK sống đến sau `CefShutdown()`. [ui/main.cpp](../secure-browser-app/ui/main.cpp#L21) |
+| **Browser Manager** | `BrowserSession` giữ `CefBrowser` và `BrowserClient` cho một browser nhúng. Nó tạo cửa sổ con từ native handle do Qt cung cấp, xử lý điều hướng, resize X11 và đóng browser. Demo hiện dùng một phiên browser. [browser_session.h](../secure-browser-app/cef/browser/browser_session.h) · [browser_session.cpp](../secure-browser-app/cef/browser/browser_session.cpp#L29) |
+| **CEF / Chromium** | Chromium là engine ngoài App. `CefRuntime` cấu hình profile, assets và locale, khởi tạo CEF và báo khi context sẵn sàng. CMake tìm gói CEF, build wrapper và tạo symlink cho tài nguyên cạnh executable. [cef_runtime.cpp](../secure-browser-app/cef/runtime/cef_runtime.cpp) · [cef.cmake](../secure-browser-app/cmake/cef.cmake) |
+| **CEF-SDK Integration Bridge · Điểm nhận callback** | `BrowserClient` triển khai callback vòng đời, địa chỉ, lỗi tải, popup và tạo resource request handler. `GetResourceRequestHandler()` gọi factory trong `cef/integration/` và truyền initiator. [browser_client.h](../secure-browser-app/cef/client/browser_client.h) · [browser_client.cpp](../secure-browser-app/cef/client/browser_client.cpp#L29) |
+| **CEF-SDK Integration Bridge · Xử lý request** | `RequestBridge` lấy URL, initiator và loại tài nguyên, gọi `sdk::AdBlock`, ghi log host và áp dụng kết quả lên CEF. Tài nguyên bị chặn nhận `RV_CANCEL`. Trang chính bị chặn nhận trang 403 nội bộ qua `GetResourceHandler()`. [cef_request_adapter.cpp](../secure-browser-app/cef/integration/cef_request_adapter.cpp#L33) |
+| **SDK Manager** | `sdk::Session` sở hữu một opaque handle bằng `unique_ptr`. Session gọi `sb_sdk_create()` và `sb_sdk_destroy()`, đồng thời sở hữu adapter `sdk::AdBlock`. UI và CEF mượn tham chiếu adapter trong vòng đời session. [session.h](../secure-browser-app/cef/sdk/session.h) · [session.cpp](../secure-browser-app/cef/sdk/session.cpp#L14) |
+| **SDK Manager · Adapter tính năng** | `sdk::AdBlock` dựng `sb_request_t`, ánh xạ kiểu tài nguyên và gọi `sb_adblock_*`. Nó trả về kết quả ở dạng mà App dùng, chẳng hạn kết quả nạp rule và số dòng lỗi, bộ đếm chặn hoặc quyết định boolean. File rule mặc định cũng thuộc App. CMake chép file này cạnh executable. [adblock.cpp](../secure-browser-app/cef/sdk/adblock/adblock.cpp#L25) · [adblock.rules](../secure-browser-app/cef/sdk/adblock/adblock.rules) · [CMake App](../secure-browser-app/CMakeLists.txt) |
+
+### Scope của Secure Browser SDK
+
+| Khối trong sơ đồ | Scope trong code hiện tại |
+|---|---|
+| **Public C API** | `secure_browser.h` khai báo opaque handle, cấu hình lúc tạo và mã lỗi. `adblock.h` khai báo request, quyết định, thống kê và hàm AdBlock. File triển khai dưới `src/api/` kiểm tra tham số và chuyển lời gọi tới engine. Các thao tác có thể ném exception như tạo instance, nạp rule và kiểm tra request ánh xạ lỗi sang `SB_ERROR_INTERNAL`. [secure_browser.h](../secure-browser-sdk/include/secure_browser/secure_browser.h) · [adblock.h](../secure-browser-sdk/include/secure_browser/adblock.h) · [src/api/](../secure-browser-sdk/src/api/) |
+| **SDK Core** | `struct sb_sdk` là định nghĩa riêng của handle `sb_sdk_t`. Nó sở hữu trực tiếp `AdBlockEngine`. Đây là nơi chứa trạng thái của từng instance trong phạm vi demo. [sdk_instance.h](../secure-browser-sdk/src/sdk_instance.h) |
+| **Configuration Manager** | Trách nhiệm hiện nằm ở cấu hình khởi tạo `sb_sdk_config_t.enable_adblock`, cách xử lý mặc định trong `sb_sdk_create()`, cờ atomic `m_isEnabled` và thao tác `loadRules()` trong engine. Cấu hình hiện có phạm vi một instance, với AdBlock bật mặc định khi App truyền `nullptr`. [sdk_api.cpp](../secure-browser-sdk/src/api/sdk_api.cpp#L6) · [engine.h](../secure-browser-sdk/src/adblock/engine.h#L17) |
+| **Security Modules · AdBlock Engine** | `AdBlockEngine` điều phối nạp rule và đánh giá request. `parseRuleFile()` kiểm tra cú pháp và dựng bộ rule. `matchRequest()` xét URL ngoại lệ, domain ngoại lệ và domain chặn. `parseUrl()` và `normalizeHost()` chuẩn hóa dữ liệu cho parser và matcher. [engine.cpp](../secure-browser-sdk/src/adblock/engine.cpp) · [rule_parser.cpp](../secure-browser-sdk/src/adblock/rule_parser.cpp#L46) · [rule_matcher.cpp](../secure-browser-sdk/src/adblock/rule_matcher.cpp#L22) · [url.cpp](../secure-browser-sdk/src/adblock/url.cpp#L83) |
+| **Rule Store** | `RuleStore` giữ `shared_ptr<const RuleSet>` và trao đổi snapshot bằng các hàm atomic. Mỗi request giữ snapshot đã lấy trong lúc so khớp. Engine công bố bộ mới sau khi parse thành công, nên lỗi khi nạp giữ lại bộ hiện hành. [rules.h](../secure-browser-sdk/src/adblock/rules.h#L12) · [engine.cpp](../secure-browser-sdk/src/adblock/engine.cpp#L4) |
+| **Statistics** | Hai bộ đếm `blocked` và `allowed` là atomic thuộc `AdBlockEngine` của từng handle. Mỗi lượt đánh giá thành công tăng một bộ đếm, kể cả lượt được cho phép khi AdBlock tắt. C API trả cả hai số. UI lấy và hiển thị riêng `blocked` mỗi 200 ms. [engine.cpp](../secure-browser-sdk/src/adblock/engine.cpp#L13) · [adblock.h](../secure-browser-sdk/include/secure_browser/adblock.h#L22) · [mainwindow.cpp](../secure-browser-app/ui/mainwindow.cpp#L72) |
+| **Tracker Protection, Script Blocker, Cookie Control** | Các module này thuộc phạm vi thiết kế mở rộng của SDK. Hiện AdBlock nhận cả initiator và loại tài nguyên trong `sb_request_t`. Matcher hiện tại quyết định dựa trên URL đích và rules AdBlock. [adblock.h](../secure-browser-sdk/include/secure_browser/adblock.h#L10) · [rule_matcher.cpp](../secure-browser-sdk/src/adblock/rule_matcher.cpp#L22) |
+| **Popup Blocker** | Module policy trong SDK thuộc phạm vi mở rộng. Hành vi popup hiện tại nằm ở `BrowserClient::OnBeforePopup()`, trả `true` để hủy popup và giữ App một cửa sổ. [browser_client.cpp](../secure-browser-app/cef/client/browser_client.cpp#L20) |
+
+### Các đường biên khi sửa code
+
+- **Đổi UI, lệnh điều hướng hoặc vòng đời Chromium.** Sửa widget và signal trong `ui/`, thao tác browser trong `cef/browser/`, callback trong `cef/client/` hoặc cấu hình CEF trong `cef/runtime/`.
+- **Đổi cách CEF thi hành quyết định.** Sửa `cef/integration/` để thay đổi ánh xạ request, log host hoặc cách trả trang bị chặn. Thao tác gọi Public C API nằm trong `cef/sdk/`.
+- **Đổi rule nào khớp và khi nào phải chặn.** Sửa parser, matcher và engine trong `secure-browser-sdk/src/adblock/`. Bộ rule được đóng gói cùng App nằm trong `cef/sdk/adblock/adblock.rules`.
+- **Đổi hợp đồng gọi giữa App và SDK.** Đối chiếu public headers, phần triển khai `src/api/` và adapter của App. Khi build App độc lập, CMake tìm package qua `find_package(SecureBrowser)` và liên kết `SecureBrowser::static`. SDK cung cấp cả `SecureBrowser::static` và `SecureBrowser::shared`. [CMake App](../secure-browser-app/CMakeLists.txt) · [CMake SDK](../secure-browser-sdk/CMakeLists.txt)
+
+Hai đường gọi đến C API dùng chung một handle. Luồng từ UI đi qua adapter để nạp rule, bật/tắt và đọc số liệu. Luồng từ CEF đi qua request bridge rồi qua cùng adapter để đánh giá request. `sdk::Session` là chủ sở hữu handle phía App, còn `sb_sdk` là chủ sở hữu engine và trạng thái phía SDK.
+
+Test C kiểm tra hành vi qua Public C API và được chạy với cả thư viện tĩnh lẫn động. Test C++ kiểm tra nhiều luồng đọc request song song với nạp rule và đổi cờ bật/tắt. Luồng Qt → CEF → SDK được kiểm tra riêng qua UI. [Test C API](../secure-browser-sdk/tests/adblock_test.c) · [Test đồng thời](../secure-browser-sdk/tests/concurrency_test.cpp) · [Kiểm tra App trên UI](../README.md#4-kiểm-thử)
 
 ## Khởi động và đóng app
 
