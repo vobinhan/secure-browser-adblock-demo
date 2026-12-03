@@ -5,12 +5,14 @@ left to right direction
 skinparam componentStyle rectangle
 
 actor "Người dùng" as User
-component "Website / fixture loopback" as Website <<external>>
+component "Website HTTP(S)" as Website <<external>>
 
 package "secure-browser-app" {
-  component "Qt 6 UI\nBrowserWindow" as UI
+  component "Qt 6 UI\nMainWindow" as UI
+  component "Browser Manager\nBrowserSession" as Session
   component "CEF / Chromium" as CEF
   component "BrowserClient / RequestBridge" as Adapter
+  component "cef/sdk\nsdk::Session và sdk::AdBlock" as AppSDK
 }
 
 package "secure-browser-sdk" {
@@ -20,10 +22,12 @@ package "secure-browser-sdk" {
 }
 
 User --> UI : Điều hướng, bật/tắt, nạp rule
-UI --> CEF : LoadURL, Back, Forward, Reload
+UI --> Session : Điều hướng và vòng đời cửa sổ
+Session --> CEF : Native window, LoadURL, Back, Forward, Reload
 CEF --> Adapter : Callback request và vòng đời
-Adapter --> API : Kiểm tra request
-UI --> API : Nạp rule, bật/tắt, đọc thống kê
+Adapter --> AppSDK : Kiểm tra request
+UI --> AppSDK : Nạp rule, bật/tắt, đọc thống kê
+AppSDK --> API : Vòng đời SDK và thao tác tính năng
 API --> Instance : Opaque handle
 Instance --> Engine : Policy và trạng thái
 CEF --> Website : HTTP(S) khi request được phép

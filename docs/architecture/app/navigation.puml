@@ -2,16 +2,25 @@
 title App LLD · Điều hướng, resize và popup · Class
 !pragma layout smetana
 
-class BrowserWindow {
-  -m_browser : CefRefPtr<CefBrowser>
-  -m_address : QLineEdit*
-  -m_status : QLabel*
-  -m_view : QWidget*
-  -m_display : Display*
+class MainWindow {
+  -m_browser : BrowserSession&
+  -m_ui : unique_ptr<Ui::MainWindow>
   -navigateToUrl(url)
   -getPixelWidth() : int
   -getPixelHeight() : int
   #eventFilter(object, event) : bool
+}
+class BrowserSession {
+  +navigate(url)
+  +goBack()
+  +goForward()
+  +reload()
+  +resize(width, height)
+}
+class "Ui::MainWindow" as Form <<generated>> {
+  +addressEdit : QLineEdit*
+  +statusLabel : QLabel*
+  +browserView : QWidget*
 }
 class BrowserClient {
   +OnAddressChange(browser, frame, url)
@@ -43,17 +52,21 @@ class "Xlib" as Xlib <<functions>> {
 CefDisplayHandler <|-- BrowserClient
 CefLoadHandler <|-- BrowserClient
 CefLifeSpanHandler <|-- BrowserClient
-BrowserClient --> BrowserWindow : Callback UI đã đăng ký
-BrowserWindow --> CefBrowser : CefRefPtr
+BrowserClient ..> MainWindow : Callback UI đã đăng ký qua session
+MainWindow *-- Form : setupUi
+MainWindow --> BrowserSession
+BrowserSession --> CefBrowser : CefRefPtr trong State
+BrowserSession --> BrowserClient : CefRefPtr trong State
 CefBrowser --> CefFrame : Main frame
 CefBrowser --> CefBrowserHost
-BrowserWindow ..> Xlib : Resize child X11
+BrowserSession ..> Xlib : Resize child X11
 @enduml
 
 @startuml app-navigation-sequence
 title App LLD · Điều hướng, resize và popup · Sequence
 actor "Người dùng" as User
-participant BrowserWindow as Window
+participant MainWindow as Window
+participant BrowserSession as Session
 participant "CefBrowser / CefFrame" as Browser
 participant BrowserClient as Client
 participant Xlib
@@ -62,8 +75,9 @@ User -> Window : Nhập URL và Enter
 Window -> Window : Trim, bổ sung https:// nếu thiếu scheme
 alt URL HTTP(S) hợp lệ, có host và không có user info
   Window -> Window : navigateToUrl(url)
+  Window -> Session : navigate(URL đã encode)
   opt Có browser và chưa đóng
-    Window -> Browser : GetMainFrame()->LoadURL(URL đã encode)
+    Session -> Browser : GetMainFrame()->LoadURL(url)
   end
 else URL không hợp lệ
   Window -> Window : Hiện lỗi nhập URL
@@ -79,12 +93,14 @@ end
 
 opt Back, Forward hoặc Reload
   User -> Window : Bấm nút điều hướng
-  Window -> Browser : GoBack / GoForward nếu khả dụng, hoặc ReloadIgnoreCache
+  Window -> Session : goBack / goForward / reload
+  Session -> Browser : GoBack / GoForward nếu khả dụng, hoặc ReloadIgnoreCache
 end
 
 opt Resize native QWidget
-  Window -> Browser : GetHost()->GetWindowHandle()
-  Window -> Xlib : XResizeWindow theo devicePixelRatioF, sau đó XFlush
+  Window -> Session : resize(kích thước theo devicePixelRatioF)
+  Session -> Browser : GetHost()->GetWindowHandle()
+  Session -> Xlib : XResizeWindow, sau đó XFlush
 end
 
 opt Chromium đề nghị mở cửa sổ mới

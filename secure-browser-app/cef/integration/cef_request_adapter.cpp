@@ -1,4 +1,5 @@
-#include "cef_bridge.h"
+#include "cef_request_adapter.h"
+#include "cef/sdk/adblock/adblock.h"
 #include "include/wrapper/cef_byte_read_handler.h"
 #include "include/wrapper/cef_stream_resource_handler.h"
 #include <QDebug>
@@ -16,32 +17,30 @@ constexpr unsigned char BLOCKED_PAGE[] = R"html(<!doctype html>
 <p>Turn off AdBlock to load this page.</p>
 </html>)html";
 
-sb_resource_type_t mapResourceType(cef_resource_type_t type) {
+sdk::AdBlock::ResourceType mapResourceType(cef_resource_type_t type) {
+    using enum sdk::AdBlock::ResourceType;
     switch (type) {
-        case RT_MAIN_FRAME: return SB_RESOURCE_DOCUMENT;
-        case RT_SUB_FRAME: return SB_RESOURCE_SUBDOCUMENT;
-        case RT_SCRIPT: return SB_RESOURCE_SCRIPT;
-        case RT_IMAGE: return SB_RESOURCE_IMAGE;
-        case RT_STYLESHEET: return SB_RESOURCE_STYLESHEET;
-        case RT_XHR: return SB_RESOURCE_XHR;
-        default: return SB_RESOURCE_OTHER;
+        case RT_MAIN_FRAME: return DOCUMENT;
+        case RT_SUB_FRAME: return SUBDOCUMENT;
+        case RT_SCRIPT: return SCRIPT;
+        case RT_IMAGE: return IMAGE;
+        case RT_STYLESHEET: return STYLESHEET;
+        case RT_XHR: return XHR;
+        default: return OTHER;
     }
 }
 
 class RequestBridge final : public CefResourceRequestHandler {
 public:
-    RequestBridge(sb_sdk_t* sdk, std::string initiator)
-        : m_sdk(sdk), m_initiator(std::move(initiator)) {}
+    RequestBridge(const sdk::AdBlock& adBlock, std::string initiator)
+        : m_adBlock(adBlock), m_initiator(std::move(initiator)) {}
 
     ReturnValue OnBeforeResourceLoad(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame>,
                                      CefRefPtr<CefRequest> request, CefRefPtr<CefCallback>) override {
         const auto url = request->GetURL().ToString();
         const auto type = request->GetResourceType();
-        const sb_request_t context{url.c_str(), m_initiator.empty() ? nullptr : m_initiator.c_str(),
-                                   mapResourceType(type)};
-        sb_decision_t decision = SB_DECISION_ALLOW;
-        const bool isBlocked = sb_adblock_check_request(m_sdk, &context, &decision) == SB_OK &&
-                               decision == SB_DECISION_BLOCK;
+        const auto* initiator = m_initiator.empty() ? nullptr : m_initiator.c_str();
+        const bool isBlocked = m_adBlock.isRequestBlocked(url.c_str(), initiator, mapResourceType(type));
         if (browser) {
             const auto host = QUrl(QString::fromStdString(url)).host();
             if (!host.isEmpty()) {
@@ -58,9 +57,9 @@ public:
         return RV_CONTINUE;
     }
 
-    CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>, 
+    CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>,
                                                      CefRefPtr<CefFrame>,
-                                                     CefRefPtr<CefRequest>) override 
+                                                     CefRefPtr<CefRequest>) override
     {
         if (!m_isDocumentBlocked) return nullptr;
         const auto stream = CefStreamReader::CreateForHandler(
@@ -72,15 +71,14 @@ public:
     }
 
 private:
-    sb_sdk_t* const m_sdk;
+    const sdk::AdBlock& m_adBlock;
     const std::string m_initiator;
     bool m_isDocumentBlocked = false;
     IMPLEMENT_REFCOUNTING(RequestBridge);
 };
 }
 
-CefRefPtr<CefResourceRequestHandler> BrowserClient::GetResourceRequestHandler(
-    CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>, bool, bool,
-    const CefString& initiator, bool&) {
-    return new RequestBridge(m_sdk, initiator.ToString());
+CefRefPtr<CefResourceRequestHandler> createRequestHandler(
+    const sdk::AdBlock& adBlock, std::string initiator) {
+    return new RequestBridge(adBlock, std::move(initiator));
 }

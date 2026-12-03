@@ -491,12 +491,23 @@ secure-browser-demo/
 │   ├── cmake/
 │   └── tests/
 ├── secure-browser-app/
-│   ├── src/main.cpp
-│   ├── src/cef_bridge.cpp
-│   └── demo/
-│       ├── rules.txt
-│       ├── server.py
-│       └── smoke_test.py
+│   ├── CMakeLists.txt
+│   ├── cmake/cef.cmake
+│   ├── ui/
+│   │   ├── CMakeLists.txt
+│   │   ├── main.cpp
+│   │   ├── mainwindow.h/.cpp
+│   │   └── mainwindow.ui
+│   └── cef/
+│       ├── browser/browser_session.h/.cpp
+│       ├── runtime/cef_runtime.h/.cpp
+│       ├── client/browser_client.h/.cpp
+│       ├── integration/cef_request_adapter.h/.cpp
+│       └── sdk/
+│           ├── session.h/.cpp
+│           └── adblock/
+│               ├── adblock.h/.cpp
+│               └── adblock.rules
 ├── scripts/fetch-cef-linux64.sh
 └── docs/design.md
 ```
@@ -505,8 +516,9 @@ secure-browser-demo/
 flowchart TB
     UI["Qt 6 UI"] -->|"Điều hướng"| CEF["Chromium qua CEF"]
     CEF -->|"Request callback"| Bridge["CEF Bridge"]
-    Bridge -->|"Kiểm tra request"| API["Public C API"]
-    UI -->|"Nạp rule, bật/tắt, đọc thống kê"| API
+    Bridge -->|"Kiểm tra request"| AppSdk["App · cef/sdk"]
+    UI -->|"Nạp rule, bật/tắt, đọc thống kê"| AppSdk
+    AppSdk --> API["Public C API"]
     API --> Match["So khớp URL"]
     Match --> Rules["Bộ rule bất biến"]
     Match --> Stats["Bộ đếm atomic"]

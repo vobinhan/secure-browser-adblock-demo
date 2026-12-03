@@ -1,6 +1,6 @@
 # Kiểm thử Secure Browser SDK đa nền tảng
 
-Dùng cùng một commit để build, cài và chạy test SDK trên **Linux, Windows và macOS**. Bắt đầu từ thư mục `secure-browser-sdk/` để kiểm thử SDK độc lập. App Qt/CEF hiện dùng Linux và X11, nên smoke test của app là bài tích hợp riêng trên Linux. [CMake SDK](../secure-browser-sdk/CMakeLists.txt) · [CMake app](../secure-browser-app/CMakeLists.txt)
+Dùng cùng một commit để build, cài và chạy test SDK trên **Linux, Windows và macOS**. Bắt đầu từ thư mục `secure-browser-sdk/` để kiểm thử SDK độc lập. Kiểm tra tích hợp trên UI Qt/CEF cần môi trường Linux và X11. [CMake SDK](../secure-browser-sdk/CMakeLists.txt) · [CMake app](../secure-browser-app/CMakeLists.txt)
 
 ## 1. Chọn ma trận kiểm thử
 

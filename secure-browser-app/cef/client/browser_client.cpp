@@ -1,4 +1,5 @@
-#include "cef_bridge.h"
+#include "browser_client.h"
+#include "cef/integration/cef_request_adapter.h"
 
 void BrowserClient::OnBeforeClose(CefRefPtr<CefBrowser>) { m_onClosed(); }
 
@@ -7,10 +8,6 @@ void BrowserClient::OnAddressChange(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> f
     if (frame->IsMain()) {
         m_onAddressChange(url.ToString());
     }
-}
-
-void BrowserClient::OnTitleChange(CefRefPtr<CefBrowser>, const CefString& title) {
-    m_onTitleChange(title.ToString());
 }
 
 void BrowserClient::OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
@@ -27,4 +24,10 @@ bool BrowserClient::OnBeforePopup(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, in
                                   CefRefPtr<CefDictionaryValue>&, bool*) {
     // The demo owns a single embedded view and tracks only that view's lifecycle.
     return true;
+}
+
+CefRefPtr<CefResourceRequestHandler> BrowserClient::GetResourceRequestHandler(
+    CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>, bool, bool,
+    const CefString& initiator, bool&) {
+    return createRequestHandler(m_adBlock, initiator.ToString());
 }

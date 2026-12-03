@@ -1,9 +1,9 @@
-# This loopback host serves the demo advertisements.
+# Example loopback host rule.
 block-domain 127.0.0.2
 block-domain tpc.googlesyndication.com
 block-domain vn.misumi-ec.com
 block-domain cahss.ed.ac.uk
-# This exact resource on the blocked host is required by the demo page.
+# Example exception for an exact URL on the blocked loopback host.
 allow-url http://127.0.0.2:8765/essential.js
 
 # Example domain exception for your own rulesets:

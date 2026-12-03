@@ -2,12 +2,14 @@
 title App LLD · Khởi động và đóng ứng dụng · Class
 !pragma layout smetana
 
-class "main.cpp" as Entry <<functions>> {
+class "ui/main.cpp" as Entry <<functions>> {
   +main(argc, argv) : int
   -runBrowser(argc, argv, runtime) : int
 }
 class CefRuntime {
-  +m_isReady : bool
+  -m_isReady : bool
+  +initialize(argc, argv, profilePath, runtimeDirectory) : bool
+  +isReady() : bool
   +GetBrowserProcessHandler()
   +OnContextInitialized()
   +OnBeforeCommandLineProcessing(processType, commandLine)
@@ -18,30 +20,44 @@ class QApplication <<Qt>>
 class QMainWindow <<Qt>>
 class QTimer <<Qt>>
 class QTemporaryDir <<Qt>>
-class BrowserWindow {
+class MainWindow {
   +startBrowser(url)
   #closeEvent(event)
-  -m_isClosing : bool
   -m_exitCode : int
-  -m_sdk : sb_sdk_t*
+  -m_adBlock : const sdk::AdBlock&
+}
+class BrowserSession {
+  +start(parentWindow, width, height, url) : bool
+  +requestClose() : bool
+  +isClosing() : bool
 }
 class BrowserClient {
   +m_onClosed : function<void()>
   +OnBeforeClose(browser)
 }
+class "sdk::Session" as SdkSession {
+  +isValid() : bool
+  +getAdBlock() : const AdBlock&
+}
+class "sdk::AdBlock" as AdBlock
 class "sb_sdk_t" as Sdk <<opaque handle>>
 
 CefApp <|-- CefRuntime
 CefBrowserProcessHandler <|-- CefRuntime
-QMainWindow <|-- BrowserWindow
+QMainWindow <|-- MainWindow
 Entry ..> CefRuntime
 Entry ..> QApplication
 Entry ..> QTemporaryDir : Profile phiên
 Entry ..> QTimer : Bơm message loop
-Entry ..> BrowserWindow : Window trong scope của runBrowser
-Entry ..> Sdk : unique_ptr gọi sb_sdk_destroy
-BrowserWindow --> BrowserClient : CefRefPtr
-BrowserWindow --> Sdk : Mượn handle
+Entry ..> MainWindow : Window trong scope của runBrowser
+Entry ..> BrowserSession : Session cùng scope với window
+Entry ..> SdkSession : Session sống qua CefShutdown
+SdkSession *-- Sdk : unique_ptr gọi sb_sdk_destroy
+SdkSession *-- AdBlock
+MainWindow --> BrowserSession : Mượn session
+BrowserSession --> BrowserClient : CefRefPtr trong State
+MainWindow --> AdBlock : Mượn adapter
+BrowserClient --> AdBlock : Mượn adapter
 @enduml
 
 @startuml app-lifecycle-sequence
@@ -49,10 +65,13 @@ title App LLD · Khởi động và đóng ứng dụng · Sequence
 actor "Người dùng / shell" as User
 participant "main / runBrowser" as Entry
 participant QApplication as Qt
+participant "sdk::Session" as SdkSession
+participant "sdk::AdBlock" as AdBlock
 participant "SDK C API" as Sdk
 participant CefRuntime as Runtime
 participant "CEF / Chromium" as Cef
-participant BrowserWindow as Window
+participant MainWindow as Window
+participant BrowserSession as Session
 participant BrowserClient as Client
 
 User -> Entry : Chạy secure_browser_demo
@@ -63,18 +82,23 @@ alt Tiến trình CEF con
 else Tiến trình browser
   Cef --> Entry : Tiếp tục khởi động
   Entry -> Qt : Tạo QApplication, parse đối số, lấy display X11
-  Entry -> Sdk : sb_sdk_create(NULL, &handle)
-  Entry -> Sdk : sb_adblock_load_rules(handle, ruleFile, &line)
-  note over Entry, Sdk
-    unique_ptr sở hữu handle.
+  Entry -> SdkSession : Tạo session
+  SdkSession -> Sdk : sb_sdk_create(NULL, &handle)
+  Entry -> SdkSession : getAdBlock()
+  Entry -> AdBlock : loadRules(ruleFile)
+  AdBlock -> Sdk : sb_adblock_load_rules(handle, ruleFile, &line)
+  note over SdkSession, Sdk
+    Session sở hữu handle bằng unique_ptr.
     Rule lấy từ --rules hoặc file cạnh executable.
     Lỗi khởi động trước CefInitialize thoát sớm.
   end note
-  Entry -> Entry : Tạo profile tạm và cấu hình CEF
-  Entry -> Cef : CefInitialize(...)
+  Entry -> Entry : Tạo profile tạm
+  Entry -> Runtime : initialize(argc, argv, profilePath, runtimeDirectory)
+  Runtime -> Cef : CefInitialize(...)
   note over Runtime, Cef : Context có thể sẵn sàng trong lúc khởi tạo hoặc khi bơm message loop.
   alt CefInitialize thành công
-    Entry -> Window : Tạo window và BrowserClient
+    Entry -> Session : Tạo BrowserSession với AdBlock
+    Entry -> Window : Tạo window với AdBlock và BrowserSession
     Entry -> Qt : Bắt đầu QTimer 10 ms và app.exec()
     loop Khi event loop chạy
       Qt -> Cef : CefDoMessageLoopWork()
@@ -84,23 +108,28 @@ else Tiến trình browser
       end
       opt m_isReady và chưa tạo browser
         Qt -> Window : show() và startBrowser(initialUrl)
-        Window -> Cef : CreateBrowserSync(windowInfo, client, initialUrl, ...)
+        Window -> Session : start(nativeWindow, width, height, initialUrl)
+        Session -> Cef : CreateBrowserSync(windowInfo, client, initialUrl, ...)
       end
     end
     User -> Window : Yêu cầu đóng cửa sổ
-    Window -> Window : closeEvent, ignore, m_isClosing = true
-    Window -> Cef : CloseBrowser(true)
+    Window -> Session : requestClose()
+    Session -> Cef : CloseBrowser(true)
+    Window -> Window : Bỏ qua closeEvent trong khi Chromium đang đóng
     Cef -> Client : OnBeforeClose(browser)
-    Client -> Window : m_onClosed()
-    Window -> Window : Bỏ CefRefPtr và lên lịch close()
+    Client -> Session : m_onClosed()
+    Session -> Session : Bỏ CefRefPtr của browser
+    Session -> Window : onClosed và lên lịch close()
     Window -> Qt : closeEvent chấp nhận và QApplication::exit(m_exitCode)
     Qt --> Entry : app.exec() kết thúc
-    Entry -> Entry : Hủy BrowserWindow và timer
+    Entry -> Entry : Hủy timer, MainWindow và BrowserSession
     Entry -> Cef : CefShutdown()
-    Entry -> Sdk : sb_sdk_destroy(handle) qua unique_ptr
+    Entry -> SdkSession : Hủy session
+    SdkSession -> Sdk : sb_sdk_destroy(handle) qua unique_ptr
   else Khởi tạo CEF lỗi
     Entry -> Cef : CefGetExitCode()
-    Entry -> Sdk : sb_sdk_destroy(handle) qua unique_ptr
+    Entry -> SdkSession : Hủy session
+    SdkSession -> Sdk : sb_sdk_destroy(handle) qua unique_ptr
   end
 end
 @enduml

@@ -13,7 +13,7 @@ Tạo một thư mục thực hành riêng để đi theo từng mốc. Tất c�
 | [4](#moc-4) | AdBlockEngine và C API tính năng | Chặn, ngoại lệ, bật/tắt và bộ đếm chạy từ một chương trình C |
 | [5](#moc-5) | Bộ kiểm thử của repo | C API qua static/shared và kiểm tra nhiều luồng |
 | [6](#moc-6) | CMake install/export | Project riêng tìm và liên kết được SDK đã cài |
-| [7](#moc-7) | Nối vào app | Chromium áp dụng quyết định và smoke test chạy đủ ba pha |
+| [7](#moc-7) | Nối vào app | Chromium áp dụng quyết định và UI cập nhật bộ đếm |
 
 Mã nội bộ dùng tên theo [quy tắc C++ của repo](../rule_coding/rule.md): `camelCase` cho hàm và biến cục bộ, `m_` cho member, `PascalCase` cho kiểu. Tên hàm C theo quy ước API hiện tại, ví dụ `sb_adblock_check_request`.
 
@@ -1416,8 +1416,8 @@ ctest --test-dir build-consumer --output-on-failure
 
 Mốc này dùng **repo demo hiện tại**, nơi đã có mã Qt/CEF và script tải CEF. App sử dụng SDK đã cài qua hai bước chính:
 
-1. Trong `runBrowser()`, gọi `sb_sdk_create()` và nạp rule. App sở hữu handle bằng `unique_ptr` với `sb_sdk_destroy` làm deleter.
-2. Trong `OnBeforeResourceLoad()`, adapter chuyển thông tin CEF thành `sb_request_t`, hỏi SDK, rồi áp dụng quyết định. App đóng CEF trước khi hủy handle để các callback còn đang chạy có thể hoàn tất. [Vòng đời trong app](../secure-browser-app/src/main.cpp#L250) · [Request adapter](../secure-browser-app/src/cef_request_adapter.cpp#L31)
+1. Trong `runBrowser()`, tạo `sdk::Session` và nạp rule qua `sdk::AdBlock`. Session sở hữu handle và gọi `sb_sdk_destroy()` khi kết thúc vòng đời.
+2. `OnBeforeResourceLoad()` chuyển dữ liệu request cho `sdk::AdBlock`, nơi gọi Public C API. Callback áp dụng quyết định trên Chromium. App đóng CEF trước khi hủy session để callback còn đang chạy có thể hoàn tất. [Vòng đời trong app](../secure-browser-app/ui/main.cpp#L42) · [Request adapter](../secure-browser-app/cef/integration/cef_request_adapter.cpp#L33)
 
 Từ gốc repo demo, dùng đường dẫn tuyệt đối tới thư mục `stage` của bài thực hành:
 
@@ -1431,11 +1431,10 @@ cmake -S secure-browser-app -B build-app-with-sdk-guide -G Ninja \
   -DCMAKE_PREFIX_PATH="$SDK_STAGE"
 cmake --build build-app-with-sdk-guide --parallel 4
 
-xvfb-run -a python3 secure-browser-app/demo/smoke_test.py \
-  build-app-with-sdk-guide/bin/secure_browser_demo
+./build-app-with-sdk-guide/bin/secure_browser_demo
 ```
 
-Smoke test tự bật fixture ở cổng `8765`. Nếu đang chạy server demo thủ công, dừng server đó trước. Bài tích hợp đạt khi có ba dòng `PASS` với bộ đếm chặn **1 → 1 → 2**, còn script có ngoại lệ vẫn tải được cả ba pha. Xem [hướng dẫn dựng app](build-secure-browser-app.md) để đi sâu vào Qt và CEF.
+App mở trang trống. Nạp rule thử nghiệm và mở trang có hostname khớp rule. Bật, tắt rồi bật lại AdBlock để xác nhận quyết định và bộ đếm đổi theo thao tác. [Các bước thử trên UI](../README.md#4-kiểm-thử) · [Hướng dẫn dựng app](build-secure-browser-app.md)
 
 ## Khoanh vùng lỗi khi tự gõ code
 

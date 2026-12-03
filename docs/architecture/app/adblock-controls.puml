@@ -2,19 +2,21 @@
 title App LLD · Điều khiển AdBlock và thống kê · Class
 !pragma layout smetana
 
-class BrowserWindow {
-  -m_sdk : sb_sdk_t*
-  -m_toggle : QPushButton*
-  -m_count : QLabel*
-  -m_isSmokeTest : bool
-  -m_isClosing : bool
-  -m_browser : CefRefPtr<CefBrowser>
+class MainWindow {
+  -m_adBlock : const sdk::AdBlock&
+  -m_ui : unique_ptr<Ui::MainWindow>
+  -m_browser : BrowserSession&
 }
 class QPushButton <<Qt>> {
   +toggled(isEnabled)
 }
-class QAction <<Qt>> {
-  +triggered()
+class "Ui::MainWindow" as Form <<generated>> {
+  +adblockToggle : QPushButton*
+  +loadRulesButton : QToolButton*
+  +blockedCountLabel : QLabel*
+}
+class QToolButton <<Qt>> {
+  +clicked()
 }
 class QFileDialog <<Qt>> {
   +getOpenFileName()
@@ -28,8 +30,13 @@ class QLabel <<Qt>> {
 class QTimer <<Qt>> {
   +timeout()
 }
-class CefBrowser <<CEF>> {
-  +ReloadIgnoreCache()
+class BrowserSession {
+  +reload()
+}
+class "sdk::AdBlock" as AdBlock {
+  +setEnabled(isEnabled)
+  +loadRules(path) : RuleLoadResult
+  +getBlockedCount() : uint64_t
 }
 class "SDK C API" as Api <<C API>> {
   +sb_adblock_set_enabled(sdk, isEnabled)
@@ -37,31 +44,37 @@ class "SDK C API" as Api <<C API>> {
   +sb_adblock_get_stats(sdk, stats)
 }
 
-BrowserWindow *-- QPushButton : Nút checkable
-BrowserWindow *-- QAction : Load rules qua toolbar
-BrowserWindow *-- QLabel : Bộ đếm UI
-BrowserWindow *-- QTimer : Refresh mỗi 200 ms
-BrowserWindow ..> QFileDialog
-BrowserWindow ..> QMessageBox
-BrowserWindow --> CefBrowser
-BrowserWindow ..> Api
+MainWindow *-- Form : setupUi
+Form --> QPushButton : Nút checkable
+Form --> QToolButton : Load rules
+Form --> QLabel : Bộ đếm UI
+MainWindow *-- QTimer : Refresh mỗi 200 ms
+MainWindow ..> QFileDialog
+MainWindow ..> QMessageBox
+MainWindow --> BrowserSession
+MainWindow --> AdBlock
+AdBlock ..> Api
 @enduml
 
 @startuml app-adblock-controls-sequence
 title App LLD · Điều khiển AdBlock và thống kê · Sequence
 actor "Người dùng" as User
-participant BrowserWindow as Window
+participant MainWindow as Window
 participant QFileDialog as Dialog
+participant "sdk::AdBlock" as AdBlock
 participant "SDK C API" as Api
+participant BrowserSession as Session
 participant CefBrowser as Browser
 participant "QTimer refresh" as Timer
 
 opt Bật hoặc tắt AdBlock
   User -> Window : Bấm nút AdBlock
-  Window -> Api : sb_adblock_set_enabled(m_sdk, isEnabled)
+  Window -> AdBlock : setEnabled(isEnabled)
+  AdBlock -> Api : sb_adblock_set_enabled(handle, isEnabled)
   Window -> Window : Cập nhật nhãn AdBlock on/off
-  opt Có browser, chưa đóng và chế độ UI thường
-    Window -> Browser : ReloadIgnoreCache()
+  opt Có browser và chưa đóng
+    Window -> Session : reload()
+    Session -> Browser : ReloadIgnoreCache()
   end
 end
 
@@ -70,10 +83,13 @@ opt Chọn Load rules khi cửa sổ chưa đóng
   Window -> Dialog : getOpenFileName(...)
   Dialog --> Window : File đã chọn hoặc rỗng
   opt Người dùng chọn file
-    Window -> Api : sb_adblock_load_rules(m_sdk, path, &line)
-    Api --> Window : Status và số dòng lỗi nếu có
+    Window -> AdBlock : loadRules(path)
+    AdBlock -> Api : sb_adblock_load_rules(handle, path, &line)
+    Api --> AdBlock : Status và số dòng lỗi nếu có
+    AdBlock --> Window : RuleLoadResult
     alt Nạp thành công và browser vẫn hoạt động
-      Window -> Browser : ReloadIgnoreCache()
+      Window -> Session : reload()
+      Session -> Browser : ReloadIgnoreCache()
     else Nạp thất bại
       Window -> Window : QMessageBox::warning, hiển thị dòng lỗi nếu có
     end
@@ -82,8 +98,10 @@ end
 
 loop Mỗi 200 ms
   Timer -> Window : timeout()
-  Window -> Api : sb_adblock_get_stats(m_sdk, &stats)
-  Api --> Window : stats.allowed và stats.blocked
+  Window -> AdBlock : getBlockedCount()
+  AdBlock -> Api : sb_adblock_get_stats(handle, &stats)
+  Api --> AdBlock : stats.allowed và stats.blocked
+  AdBlock --> Window : stats.blocked
   Window -> Window : Cập nhật Blocked this session và trạng thái Back/Forward
 end
 @enduml

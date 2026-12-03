@@ -9,32 +9,42 @@ skinparam linetype ortho
 actor "Người dùng" as User
 
 package "secure-browser-app · Linux x86_64, X11" {
-  package "Qt UI thread" {
-    component "main() / runBrowser()\nQApplication, profile tạm, SDK RAII" as Entry
-    component "CefRuntime\nKhởi tạo CEF với ozone-platform=x11" as Runtime
-    component "BrowserWindow\nĐịa chỉ, điều hướng, AdBlock, thống kê" as Window
+  package "ui/ · Qt 6" {
+    component "ui/main.cpp\nQApplication, profile tạm, SDK RAII" as Entry
+    component "MainWindow\nĐịa chỉ, điều hướng, AdBlock, thống kê" as Window
+    component "mainwindow.ui\nBố cục và widget" as Form
 
-    Entry -down-> Runtime
-    Entry -right-> Window
+    Window -right-> Form : setupUi
   }
 
-  package "Tích hợp CEF" {
+  package "cef/ · Tích hợp CEF" {
+    component "cef/runtime/\nCefRuntime · Khởi tạo CEF" as Runtime
+    component "cef/browser/\nBrowserSession · Vòng đời và điều hướng" as Session
     component "CEF / Chromium\nCửa sổ con gắn vào QWidget X11" as CEF
-    component "BrowserClient\nCallback UI và tạo request handler" as Client
-    component "RequestBridge\nÁnh xạ request trên CEF IO thread" as Request
+    component "cef/client/\nBrowserClient · Đăng ký callback CEF" as Client
+    component "cef/integration/\nRequestBridge · Ánh xạ request CEF" as Request
+    package "cef/sdk/ · Tích hợp SDK" {
+      component "sdk::Session\nSở hữu handle SDK" as SDKSession
+      component "cef/sdk/adblock/\nsdk::AdBlock · Adapter tính năng" as AdBlock
+      SDKSession *-- AdBlock
+    }
 
+    Runtime -right-> CEF
+    Session -down-> CEF
+    Session -down-> Client
     CEF -down-> Client
     Client -down-> Request
   }
 
   note left of Entry
     Nạp adblock.rules hoặc file --rules.
+    Mở about:blank hoặc URL từ --url.
     Bơm message loop và gọi CefShutdown.
     Hủy SDK sau CefShutdown.
   end note
 
   note right of Window
-    Dùng handle SDK mượn để nạp lại rule,
+    Dùng adapter AdBlock để nạp lại rule,
     bật/tắt AdBlock và đọc bộ đếm.
   end note
 
@@ -48,16 +58,15 @@ component "Website HTTP(S)" as Website <<external>>
 component "SDK C API\nSecureBrowser::static" as SDK <<external>>
 
 User -down-> Window
-Window -down-> CEF
+Entry -down-> Runtime
+Entry -down-> Session
+Entry -right-> Window
+Window -down-> Session
 CEF -right-> Website
-Request -down-> SDK
-
-note right of Website
-  Smoke test
-  smoke_test.py chạy app với --smoke-test
-  và quản lý server.py.
-  CEF gửi HTTP đến fixture loopback tại
-  127.0.0.1:8765 và 127.0.0.2:8765.
-end note
+Entry -down-> SDKSession
+Window -down-> AdBlock
+Request -down-> AdBlock
+SDKSession -down-> SDK
+AdBlock -down-> SDK
 
 @enduml

@@ -6,39 +6,45 @@ if(NOT TARGET SecureBrowser::static)
     find_package(SecureBrowser 1 CONFIG REQUIRED)
 endif()
 
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64)$")
-    message(FATAL_ERROR "This desktop demo targets Linux x86_64 with X11.")
-endif()
-set(CEF_ROOT "$ENV{CEF_ROOT}" CACHE PATH "Extracted Linux x86_64 CEF distribution")
-if(NOT EXISTS "${CEF_ROOT}/cmake/FindCEF.cmake" OR NOT EXISTS "${CEF_ROOT}/Release/libcef.so")
-    message(FATAL_ERROR "Set -DCEF_ROOT to the extracted CEF binary distribution. See README.md.")
-endif()
-list(PREPEND CMAKE_MODULE_PATH "${CEF_ROOT}/cmake")
-set(CEF_TESTS_USE_X11 OFF)
-find_package(CEF REQUIRED)
-add_subdirectory("${CEF_LIBCEF_DLL_WRAPPER_PATH}" cef-wrapper)
+include(cmake/cef.cmake)
 find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
 find_package(X11 REQUIRED)
 
-add_library(cef_runtime SHARED IMPORTED)
-set_target_properties(cef_runtime PROPERTIES IMPORTED_LOCATION "${CEF_LIB_RELEASE}")
-add_executable(secure_browser_demo src/main.cpp src/cef_bridge.cpp src/cef_request_adapter.cpp)
+set(CEF_APP_HEADERS
+    cef/browser/browser_session.h
+    cef/client/browser_client.h
+    cef/integration/cef_request_adapter.h
+    cef/runtime/cef_runtime.h
+    cef/sdk/adblock/adblock.h
+    cef/sdk/session.h)
+set(CEF_APP_SOURCES
+    cef/browser/browser_session.cpp
+    cef/client/browser_client.cpp
+    cef/integration/cef_request_adapter.cpp
+    cef/runtime/cef_runtime.cpp
+    cef/sdk/adblock/adblock.cpp
+    cef/sdk/session.cpp)
+
+add_executable(secure_browser_demo
+    ${CEF_APP_HEADERS}
+    ${CEF_APP_SOURCES}
+    cef/sdk/adblock/adblock.rules
+    cmake/cef.cmake)
+source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Header Files" FILES ${CEF_APP_HEADERS})
+source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Source Files" FILES ${CEF_APP_SOURCES})
+source_group("Header Files\\ui" FILES ui/mainwindow.h)
+source_group("Source Files\\ui" FILES ui/main.cpp ui/mainwindow.cpp)
+source_group("Forms" FILES ui/mainwindow.ui)
+source_group("CMake Modules" FILES cmake/cef.cmake)
+source_group("Resources" FILES cef/sdk/adblock/adblock.rules)
+
 target_compile_features(secure_browser_demo PRIVATE cxx_std_20)
+target_include_directories(secure_browser_demo PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_include_directories(secure_browser_demo SYSTEM PRIVATE "${CEF_ROOT}")
-target_link_libraries(secure_browser_demo PRIVATE Qt6::Widgets X11::X11
+target_link_libraries(secure_browser_demo PRIVATE X11::X11
     SecureBrowser::static libcef_dll_wrapper cef_runtime ${CEF_STANDARD_LIBS})
 set_target_properties(secure_browser_demo PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN")
-# Symlinks avoid duplicating the multi-gigabyte CEF distribution and preserve
-# the sandbox helper's ownership and mode. Keep CEF_ROOT available at runtime.
-file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-foreach(asset IN LISTS CEF_BINARY_FILES CEF_RESOURCE_FILES)
-    if(asset IN_LIST CEF_BINARY_FILES)
-        set(source "${CEF_ROOT}/Release/${asset}")
-    else()
-        set(source "${CEF_ROOT}/Resources/${asset}")
-    endif()
-    file(CREATE_LINK "${source}" "${CMAKE_BINARY_DIR}/bin/${asset}" SYMBOLIC)
-endforeach()
-configure_file(demo/rules.txt "${CMAKE_BINARY_DIR}/bin/adblock.rules" COPYONLY)
+add_subdirectory(ui)
+configure_file(cef/sdk/adblock/adblock.rules "${CMAKE_BINARY_DIR}/bin/adblock.rules" COPYONLY)

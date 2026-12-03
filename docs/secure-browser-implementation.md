@@ -7,7 +7,7 @@ Hướng dẫn thực hành theo bốn giai đoạn. Build và test xong một g
 | [1. UI Qt 6](#giai-doan-1) | Cửa sổ, thanh công cụ, vùng hiển thị và signal/slot | Nhập địa chỉ và bấm nút cập nhật đúng UI |
 | [2. CEF trong UI](#giai-doan-2) | Runtime CEF, cửa sổ con X11, message pump và đóng browser | Chromium render trang mẫu trong cửa sổ Qt và đóng đúng thứ tự |
 | [3. SDK và AdBlock](#giai-doan-3) | C API, instance, URL, parser, matcher, snapshot và engine | SDK qua test tĩnh, động và đồng thời |
-| [4. App giao tiếp với SDK](#giai-doan-4) | Lifecycle của handle, request adapter, nút điều khiển và thống kê | App dùng đúng SDK đã cài và smoke test cho bộ đếm `1 → 1 → 2` |
+| [4. App giao tiếp với SDK](#giai-doan-4) | Lifecycle của handle, request adapter, nút điều khiển và thống kê | App dùng đúng SDK đã cài và cập nhật bộ đếm theo quyết định chặn |
 
 ## Chuẩn bị
 
@@ -36,7 +36,7 @@ Hai project ở giai đoạn 1 và 2 là mẫu thực hành độc lập. Giai �
 
 Dùng **Qt Creator** để mở `CMakeLists.txt`, chọn kit Desktop có Qt 6, GCC và CMake. Ở giai đoạn này chỉ cần module **Qt Widgets**. Có thể build bằng terminal để kiểm tra độc lập với cấu hình IDE.
 
-App hiện tại tạo UI trực tiếp bằng C++. Nếu muốn luyện kéo thả, dùng **Qt Widgets Designer** trong chế độ **Design** của Qt Creator. Chọn form **Main Window**, tạo toolbar, ô địa chỉ, nút AdBlock, nhãn đếm và một `QWidget` làm vùng chứa cho bước CEF. Thêm file `.ui` vào CMake, bật `CMAKE_AUTOUIC` trước khi tạo target, rồi gọi `setupUi()` trong constructor C++. Các event vẫn được nối bằng signal/slot. [Hướng dẫn công cụ và UI](build-secure-browser-app.md#L7)
+Trong app hoàn chỉnh, mở `mainwindow.ui` ở chế độ **Design** của Qt Creator để chỉnh thanh điều hướng, ô địa chỉ, nút AdBlock, nhãn đếm và vùng chứa CEF. Target CMake bật `AUTOUIC` để sinh header cho form. `MainWindow` gọi `setupUi()` trong constructor rồi nối signal/slot. Mẫu thực hành ở phần kế tiếp tạo widget bằng C++ để minh họa riêng luồng sự kiện. [Form giao diện](../secure-browser-app/ui/mainwindow.ui) · [Hướng dẫn công cụ và UI](build-secure-browser-app.md#L7)
 
 ### 1.2. Viết theo thứ tự
 
@@ -123,7 +123,7 @@ QT_QPA_PLATFORM=offscreen "$PRACTICE_ROOT/build-qt/qt_ui_checkpoint" --check-ui
 "$PRACTICE_ROOT/build-qt/qt_ui_checkpoint"
 ```
 
-`--check-ui` phải thoát với mã 0. Khi chạy giao diện thật, nhập URL rồi nhấn Enter để thấy label đổi. Bấm nút AdBlock để thấy nhãn chuyển sang **AdBlock off**. Ở mốc này nút chỉ kiểm tra signal/slot. [BrowserWindow trong app hoàn chỉnh](../secure-browser-app/src/main.cpp#L45)
+`--check-ui` phải thoát với mã 0. Khi chạy giao diện thật, nhập URL rồi nhấn Enter để thấy label đổi. Bấm nút AdBlock để thấy nhãn chuyển sang **AdBlock off**. Ở mốc này nút chỉ kiểm tra signal/slot. [MainWindow trong app hoàn chỉnh](../secure-browser-app/ui/mainwindow.cpp#L14)
 
 <a name="giai-doan-2"></a>
 
@@ -145,7 +145,7 @@ Cần liên kết Qt Widgets để tạo UI, X11 để dùng native window, `lib
 3. Trong `runBrowser()`, tạo `QApplication`, lấy X11 display, tạo profile tạm, khai báo đường dẫn runtime và gọi `CefInitialize()`.
 4. Trong cửa sổ Qt, tạo một `QWidget` có `Qt::WA_NativeWindow`. Sau khi context sẵn sàng, dùng `winId()` trong `SetAsChild()` rồi gọi `CreateBrowserSync()`.
 5. Dùng timer Qt 10 ms để gọi `CefDoMessageLoopWork()`. Khi vùng chứa resize, chỉnh kích thước cửa sổ con bằng `XResizeWindow()`. Dùng kích thước nhân `devicePixelRatioF()` để đổi từ kích thước logic của Qt sang pixel.
-6. Nối callback `OnTitleChange()` về UI. Khi người dùng đóng cửa sổ, yêu cầu `CloseBrowser(true)`, chờ `OnBeforeClose()`, thoát Qt, rồi gọi `CefShutdown()`. [Khởi động và shutdown hiện tại](../secure-browser-app/src/main.cpp#L250)
+6. Trong bài thực hành này, nối callback `OnTitleChange()` để xác nhận CEF đã tải trang mẫu. Khi người dùng đóng cửa sổ, yêu cầu `CloseBrowser(true)`, chờ `OnBeforeClose()`, thoát Qt, rồi gọi `CefShutdown()`. [Khởi động và shutdown hiện tại](../secure-browser-app/ui/main.cpp#L21)
 
 ### 2.2. CMake cho mốc CEF độc lập
 
@@ -194,7 +194,7 @@ endforeach()
 
 ### 2.3. Mẫu CEF tối thiểu có kiểm tra callback
 
-File dưới đây gom phần khởi động, client và cửa sổ vào một file cho dễ gõ và thử. Trong app hoàn chỉnh, các callback của `BrowserClient` nằm ở `cef_bridge.h/.cpp`. Trang mẫu là một `data:` URL để Chromium có thể render và tự báo kết quả ngay cả khi chưa có server.
+File dưới đây gom phần khởi động, client và cửa sổ vào một file cho dễ gõ và thử. Trong app hoàn chỉnh, các callback của `BrowserClient` nằm ở `cef/client/browser_client.h/.cpp`. Trang mẫu là một `data:` URL để Chromium có thể render và tự báo kết quả ngay cả khi chưa có server.
 
 **`cef-ui/src/main.cpp`**
 
@@ -502,40 +502,40 @@ Mốc này đạt khi `sdk_static`, `sdk_shared` và `sdk_concurrency` đều qu
 
 ### 4.1. Liên kết đúng package
 
-Trong CMake của app, khi build độc lập, dùng `find_package(SecureBrowser 1 CONFIG REQUIRED)` và liên kết `SecureBrowser::static`. `CMAKE_PREFIX_PATH` phải trỏ tới `SDK_STAGE` ở giai đoạn 3. Target export cung cấp đường dẫn public headers, nên app include `secure_browser/adblock.h` qua target. [CMake app](../secure-browser-app/CMakeLists.txt)
+Trong CMake của app, khi build độc lập, dùng `find_package(SecureBrowser 1 CONFIG REQUIRED)` và liên kết `SecureBrowser::static`. `CMAKE_PREFIX_PATH` phải trỏ tới `SDK_STAGE` ở giai đoạn 3. Target export cung cấp đường dẫn public headers cho adapter trong `cef/sdk/`. [CMake app](../secure-browser-app/CMakeLists.txt)
 
 ### 4.2. App sở hữu handle và nạp rule lúc khởi động
 
-Trong `runBrowser()`, tạo SDK sau khi lấy display X11 và trước `CefInitialize()`. Dùng `unique_ptr` trong scope bao quanh vòng lặp CEF để giữ handle còn hiệu lực.
+Trong `runBrowser()`, tạo `sdk::Session` sau khi lấy display X11 và trước `CefInitialize()`. Session cấp handle qua C API và sở hữu nó bằng `unique_ptr`.
 
 ```cpp
-sb_sdk_t* handle = nullptr;
-if (sb_sdk_create(nullptr, &handle) != SB_OK) {
+const sdk::Session sdkSession;
+if (!sdkSession.isValid()) {
     return 1;
 }
-std::unique_ptr<sb_sdk_t, decltype(&sb_sdk_destroy)> sdk(handle, sb_sdk_destroy);
+const auto& adBlock = sdkSession.getAdBlock();
 ```
 
-Chọn file từ `--rules` hoặc `adblock.rules` cạnh executable. Gọi `sb_adblock_load_rules(sdk.get(), path, &lineError)` và kiểm tra status trước khi tạo browser. Truyền `sdk.get()` vào `BrowserWindow`, rồi tới `BrowserClient` và `RequestBridge`. Các đối tượng này mượn handle. Khi tắt app, đóng browser, chờ callback `OnBeforeClose()`, gọi `CefShutdown()`, rồi mới để owner hủy SDK. [Owner và đường dẫn rule trong app](../secure-browser-app/src/main.cpp#L272) · [Shutdown](../secure-browser-app/src/main.cpp#L323)
+Chọn file từ `--rules` hoặc `adblock.rules` cạnh executable. Gọi `adBlock.loadRules()` và kiểm tra kết quả trước khi tạo browser. Truyền adapter mượn cho `MainWindow` và `BrowserSession`. Browser session truyền tiếp cho `BrowserClient`, rồi client truyền cho `RequestBridge`. Khi tắt app, đóng browser, chờ `OnBeforeClose()`, gọi `CefShutdown()`, rồi mới hủy SDK session. [Khởi tạo App](../secure-browser-app/ui/main.cpp#L42) · [Shutdown](../secure-browser-app/ui/main.cpp#L91)
 
 ### 4.3. CEF gửi request sang SDK
 
 Viết `GetResourceRequestHandler()` để tạo `RequestBridge` cho request. CEF gọi `OnBeforeResourceLoad()` trên IO thread.
 
-1. Lấy URL và loại tài nguyên từ CEF. Chuyển loại CEF sang `sb_resource_type_t` và truyền nguồn khởi phát nếu có.
-2. Dựng `sb_request_t` và gọi `sb_adblock_check_request()`. Giữ chuỗi URL sống cho tới khi lời gọi kết thúc.
+1. Lấy URL, nguồn khởi phát và loại tài nguyên từ CEF, rồi gọi `sdk::AdBlock::isRequestBlocked()`.
+2. Trong adapter AdBlock, chuyển dữ liệu sang `sb_request_t` và gọi `sb_adblock_check_request()`. Giữ chuỗi URL sống cho tới khi lời gọi kết thúc.
 3. Nếu SDK trả `SB_OK` và `BLOCK`, hủy tài nguyên hoặc iframe bằng `RV_CANCEL`. Với trang chính, dùng `GetResourceHandler()` trả 403 nội bộ để người dùng thấy thông báo chặn thay cho nội dung cũ.
-4. Nếu SDK cho phép hoặc báo lỗi, trả `RV_CONTINUE`. Terminal có thể hiển thị `domain ALLOWED` hoặc `domain BLOCKED` để đối chiếu quyết định. [RequestBridge](../secure-browser-app/src/cef_request_adapter.cpp#L31)
+4. Nếu SDK cho phép hoặc báo lỗi, trả `RV_CONTINUE`. Terminal có thể hiển thị `domain ALLOWED` hoặc `domain BLOCKED` để đối chiếu quyết định. [RequestBridge](../secure-browser-app/cef/integration/cef_request_adapter.cpp#L33)
 
 ### 4.4. UI gửi lệnh và đọc thống kê
 
 | Sự kiện | Luồng gọi |
 |---|---|
-| Bấm **AdBlock on/off** | Qt phát `toggled` → app gọi `sb_adblock_set_enabled()` → đổi nhãn → reload. |
-| Bấm **Load rules** | App mở hộp thoại → gọi `sb_adblock_load_rules()` → reload nếu thành công hoặc báo lỗi nếu thất bại. |
-| Cập nhật **Blocked this session** | Timer trên UI thread mỗi 200 ms → `sb_adblock_get_stats()` → đổi nội dung nhãn. |
+| Bấm **AdBlock on/off** | Qt phát `toggled` → gọi `sdk::AdBlock::setEnabled()` → đổi nhãn → reload. |
+| Bấm **Load rules** | App mở hộp thoại → gọi `sdk::AdBlock::loadRules()` → reload nếu thành công hoặc báo lỗi nếu thất bại. |
+| Cập nhật **Blocked this session** | Timer trên UI thread mỗi 200 ms → `sdk::AdBlock::getBlockedCount()` → đổi nội dung nhãn. |
 
-Bộ đếm được đọc ở UI thread. Callback CEF xử lý request trên IO thread và dùng snapshot cùng các bộ đếm atomic trong SDK. Cách này cho phép UI đổi rule trong lúc Chromium đang tải trang. [Nút điều khiển và timer](../secure-browser-app/src/main.cpp#L100) · [Sơ đồ request adapter](architecture/app/request-filtering.puml)
+Bộ đếm được đọc ở UI thread. Callback CEF xử lý request trên IO thread và dùng snapshot cùng các bộ đếm atomic trong SDK. Cách này cho phép UI đổi rule trong lúc Chromium đang tải trang. [Nút điều khiển và timer](../secure-browser-app/ui/mainwindow.cpp#L42) · [Sơ đồ request adapter](architecture/app/request-filtering.puml)
 
 ### 4.5. Build và test từ app hoàn chỉnh
 
@@ -549,23 +549,10 @@ grep '^SecureBrowser_DIR:' "$PRACTICE_ROOT/build-app/CMakeCache.txt"
 
 Đường dẫn in ra phải nằm trong `SDK_STAGE`. Đây là cách kiểm tra CMake đã chọn package SDK vừa cài.
 
-Khi chạy như trình duyệt bình thường, dùng `--url` để chọn trang HTTP(S) mở đầu. Python được dùng cho trang fixture và smoke test ở phần kế tiếp.
+Chạy app trực tiếp để mở trang trống. Dùng `--url` để chọn trang HTTP(S) mở đầu.
 
 ```bash
 "$PRACTICE_ROOT/build-app/bin/secure_browser_demo" --url https://example.com/
 ```
 
-Trước khi chạy smoke test, dừng server demo thủ công nếu nó đang giữ cổng 8765. Smoke test tự bật fixture và mở CEF trong Xvfb.
-
-```bash
-xvfb-run -a python3 "$REPO_ROOT/secure-browser-app/demo/smoke_test.py" \
-  "$PRACTICE_ROOT/build-app/bin/secure_browser_demo"
-```
-
-| Pha | Banner | Script nội dung và ngoại lệ | Số lượt chặn |
-|---|---|---|---|
-| Bật | Bị chặn | Tải | 1 |
-| Tắt | Tải | Tải | 1 |
-| Bật lại | Bị chặn | Tải | 2 |
-
-Smoke test đạt khi có ba dòng `PASS` và chương trình thoát 0. Khi thử thủ công với fixture đang chạy, mở `http://127.0.0.2:8765/banner.js` như URL trang chính để kiểm tra màn hình **Page blocked by AdBlock**, rồi tắt AdBlock để mở lại URL. [Smoke test Chromium](../secure-browser-app/demo/smoke_test.py) · [HLD tổng quan](architecture/overview-hld.pu)
+Để kiểm tra luồng UI → SDK → CEF, nạp file rule có dòng `block-domain example.com`. App sẽ tải lại trang và hiện **Page blocked by AdBlock**. Tắt AdBlock để tải lại và kiểm tra log `example.com ALLOWED`. Bật lại AdBlock và xác nhận bộ đếm tăng tiếp. [Các bước thử trên UI](../README.md#4-kiểm-thử) · [HLD tổng quan](architecture/overview-hld.pu)

@@ -1,0 +1,26 @@
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64)$")
+    message(FATAL_ERROR "This desktop demo targets Linux x86_64 with X11.")
+endif()
+
+set(CEF_ROOT "$ENV{CEF_ROOT}" CACHE PATH "Extracted Linux x86_64 CEF distribution")
+if(NOT EXISTS "${CEF_ROOT}/cmake/FindCEF.cmake" OR NOT EXISTS "${CEF_ROOT}/Release/libcef.so")
+    message(FATAL_ERROR "Set -DCEF_ROOT to the extracted CEF binary distribution. See README.md.")
+endif()
+
+list(PREPEND CMAKE_MODULE_PATH "${CEF_ROOT}/cmake")
+set(CEF_TESTS_USE_X11 OFF)
+find_package(CEF REQUIRED)
+add_subdirectory("${CEF_LIBCEF_DLL_WRAPPER_PATH}" cef-wrapper)
+add_library(cef_runtime SHARED IMPORTED)
+set_target_properties(cef_runtime PROPERTIES IMPORTED_LOCATION "${CEF_LIB_RELEASE}")
+
+# Symlinks preserve the sandbox helper's ownership and mode and reuse the CEF assets.
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+foreach(asset IN LISTS CEF_BINARY_FILES CEF_RESOURCE_FILES)
+    if(asset IN_LIST CEF_BINARY_FILES)
+        set(source "${CEF_ROOT}/Release/${asset}")
+    else()
+        set(source "${CEF_ROOT}/Resources/${asset}")
+    endif()
+    file(CREATE_LINK "${source}" "${CMAKE_BINARY_DIR}/bin/${asset}" SYMBOLIC)
+endforeach()
