@@ -23,7 +23,7 @@ Có thể mở `secure-browser-app/CMakeLists.txt` trong Qt Creator, chọn kit 
 ctest --test-dir build/sdk --output-on-failure
 ```
 
-Script build tạo cả thư viện tĩnh lẫn động và cài package CMake vào `build/sdk-install/`. Package cung cấp `SecureBrowser::static` và `SecureBrowser::shared`. Các test kiểm tra C API, ngữ nghĩa của rule và xử lý đồng thời. [CMake SDK](secure-browser-sdk/CMakeLists.txt)
+Script build tạo cả thư viện tĩnh lẫn động và cài package CMake vào `build/sdk-install/`. Package cung cấp `SecureBrowser::static` và `SecureBrowser::shared`. Các test kiểm tra C API, ngữ nghĩa của rule và xử lý đồng thời. [Thiết kế và luồng xử lý AdBlock](docs/adblock.md) · [CMake SDK](secure-browser-sdk/CMakeLists.txt)
 
 Dùng `./scripts/build.sh all` để build cả SDK và App Qt. Lệnh `./scripts/build.sh app` dùng lại package SDK đã cài hoặc tự build và cài SDK nếu package còn thiếu. Dùng `./scripts/clean.sh app` để dọn bản build App hoặc `./scripts/clean.sh all` để dọn cả hai.
 
