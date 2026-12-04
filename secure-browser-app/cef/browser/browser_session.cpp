@@ -11,7 +11,7 @@ struct BrowserSession::State {
     bool m_isClosing = false;
 };
 
-BrowserSession::BrowserSession(const sdk::AdBlock& adBlock, Display* display)
+BrowserSession::BrowserSession(Display* display, const sdk::AdBlock& adBlock)
     : m_state(new State{display, new BrowserClient(adBlock), nullptr}) {}
 
 BrowserSession::~BrowserSession() = default;
@@ -19,6 +19,7 @@ BrowserSession::~BrowserSession() = default;
 void BrowserSession::setCallbacks(Callbacks callbacks) {
     m_state->m_client->m_onAddressChange = std::move(callbacks.onAddressChange);
     m_state->m_client->m_onLoadError = std::move(callbacks.onLoadError);
+    m_state->m_client->m_onHistoryChange = std::move(callbacks.onHistoryChange);
     m_state->m_client->m_onClosed = [this, onClosed = std::move(callbacks.onClosed)] {
         m_state->m_browser = nullptr;
         m_state->m_isClosing = true;
@@ -49,33 +50,21 @@ void BrowserSession::navigate(const std::string& url) {
     if (isActive()) m_state->m_browser->GetMainFrame()->LoadURL(url);
 }
 
-bool BrowserSession::canGoBack() const {
-    return isActive() && m_state->m_browser->CanGoBack();
-}
-
-bool BrowserSession::canGoForward() const {
-    return isActive() && m_state->m_browser->CanGoForward();
-}
-
 void BrowserSession::goBack() {
-    if (canGoBack()) m_state->m_browser->GoBack();
+    if (isActive() && m_state->m_browser->CanGoBack()) m_state->m_browser->GoBack();
 }
 
 void BrowserSession::goForward() {
-    if (canGoForward()) m_state->m_browser->GoForward();
+    if (isActive() && m_state->m_browser->CanGoForward()) m_state->m_browser->GoForward();
 }
 
 void BrowserSession::reload() {
     if (isActive()) m_state->m_browser->ReloadIgnoreCache();
 }
 
-bool BrowserSession::isClosing() const {
-    return m_state->m_isClosing;
-}
-
 bool BrowserSession::requestClose() {
     if (!m_state->m_browser) return false;
-    if (!isClosing()) {
+    if (!m_state->m_isClosing) {
         m_state->m_isClosing = true;
         m_state->m_browser->GetHost()->CloseBrowser(true);
     }
@@ -83,5 +72,5 @@ bool BrowserSession::requestClose() {
 }
 
 bool BrowserSession::isActive() const {
-    return m_state->m_browser && !isClosing();
+    return m_state->m_browser && !m_state->m_isClosing;
 }

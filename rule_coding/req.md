@@ -151,7 +151,6 @@ flowchart TB
         Browser[Browser Manager]
         CEF[CEF / Chromium]
         Bridge[CEF-SDK Integration Bridge]
-        SDKManager[SDK Manager]
     end
 
     subgraph SDK["Secure Browser SDK"]
@@ -174,8 +173,6 @@ flowchart TB
     User --> UI
     UI --> Browser
     Browser --> CEF
-    UI --> SDKManager
-    SDKManager --> API
     CEF --> Bridge
     Bridge --> API
     API --> Core
@@ -191,6 +188,173 @@ flowchart TB
     Tracker --> Stats
 ```
 
+```mermaid
+flowchart TB
+    User["Người dùng"]
+
+    subgraph APP["Secure Browser Application"]
+        Entry["main.cpp · Khởi động App và bơm vòng lặp CEF"]
+
+        subgraph UI["1. Qt 6 UI · ui/"]
+            Form["mainwindow.ui · Form Qt Designer"]
+            MainWindow["MainWindow · Signal/slot và cập nhật UI"]
+            Toolbar["Thanh địa chỉ · Back · Forward · Reload"]
+            BrowserView["browserView · QFrame chứa cửa sổ Chromium"]
+            AdBlockUI["Điều khiển AdBlock · Bật/tắt, nạp rule, thống kê"]
+
+            Form --> Toolbar
+            Form --> BrowserView
+            Form --> AdBlockUI
+            Toolbar --> MainWindow
+        end
+
+        subgraph Browser["2. Browser Manager · cef/browser/ và cef/client/"]
+            Session["BrowserSession · Tạo và giữ một CefBrowser"]
+            Navigation["Điều hướng · LoadURL, GoBack, GoForward, Reload"]
+            WindowLifecycle["Cửa sổ browser · Tạo, resize và đóng"]
+            Client["BrowserClient · Điểm nhận callback từ CEF"]
+
+            Session --> Navigation
+            Session --> WindowLifecycle
+            Session --> Client
+        end
+
+        subgraph CEF["3. CEF / Chromium"]
+            Runtime["CefRuntime · Cấu hình và khởi tạo CEF"]
+            Host["CefBrowserHost · Tạo và điều khiển browser"]
+            Engine["Chromium · Tải trang, chạy JavaScript, render"]
+            ChildWindow["Cửa sổ Chromium con · X11 / XWayland"]
+            Network["Callback mạng · GetResourceRequestHandler và OnBeforeResourceLoad"]
+
+            Runtime -->|"CEF sẵn sàng"| Host
+            Host --> Engine
+            Engine --> ChildWindow
+            Engine --> Network
+        end
+
+        subgraph Bridge["4. CEF-SDK Integration Bridge · phần nối AdBlock"]
+            RequestBridge["RequestBridge · Đọc URL, initiator và loại tài nguyên"]
+            AdBlockAdapter["sdk::AdBlock · Tạo sb_request_t và gọi C API"]
+            SdkSession["sdk::Session · Sở hữu sb_sdk_t"]
+            Action["Ánh xạ quyết định · Cho tải, hủy tài nguyên hoặc trả trang 403"]
+
+            RequestBridge -.-> AdBlockAdapter
+            AdBlockAdapter -.-> Action
+            SdkSession -.->|"Cấp handle cho adapter"| AdBlockAdapter
+        end
+
+        Entry --> Runtime
+        Entry --> MainWindow
+        Entry -.-> SdkSession
+        MainWindow -->|"Lệnh điều hướng và đóng"| Session
+        BrowserView -->|"winId và kích thước qua MainWindow"| Session
+        WindowLifecycle -->|"SetAsChild, tạo và đóng browser"| Host
+        WindowLifecycle -->|"XResizeWindow"| ChildWindow
+        Navigation --> Engine
+        ChildWindow -->|"Hiển thị bên trong"| BrowserView
+        Engine -->|"Đổi URL và trạng thái tải"| Client
+        Host -->|"Callback đóng browser"| Client
+        Client -->|"Cập nhật trạng thái UI"| MainWindow
+        Network -.->|"CEF hỏi handler qua BrowserClient"| Client
+        Client -.->|"Cung cấp resource handler"| RequestBridge
+        Action -.->|"CEF thực thi quyết định"| Engine
+        AdBlockUI -.->|"Bật/tắt, nạp rule, đọc thống kê"| AdBlockAdapter
+    end
+
+    subgraph SDK["Secure Browser SDK"]
+        API["Public C API"]
+        Core["SDK Core"]
+        Config["Configuration Manager"]
+
+        subgraph Security["Security Modules"]
+            AdBlock["AdBlock Engine"]
+            Tracker["Tracker Protection"]
+            Script["Script Blocker"]
+            Cookie["Cookie Control"]
+            Popup["Popup Blocker"]
+        end
+
+        Rules["Rule Store"]
+        Stats["Statistics"]
+
+        API --> Core
+        Core --> Config
+        Core --> AdBlock
+        Core --> Tracker
+        Core --> Script
+        Core --> Cookie
+        Core --> Popup
+        AdBlock --> Rules
+        Tracker --> Rules
+        AdBlock --> Stats
+        Tracker --> Stats
+    end
+
+    User --> Toolbar
+    User --> AdBlockUI
+    SdkSession -.->|"sb_sdk_create / sb_sdk_destroy"| API
+    AdBlockAdapter -.->|"Các hàm sb_adblock_*"| API
+```
+```mermaid
+flowchart TB
+    User["Người dùng"]
+
+    subgraph APP["Secure Browser Application"]
+        subgraph UI["1. Qt 6 UI"]
+            Toggle["MainWindow · Nút bật/tắt AdBlock"]
+        end
+
+        subgraph Browser["2. Browser Manager"]
+            Session["BrowserSession · Điều hướng"]
+            Client["BrowserClient · Nhận callback CEF"]
+        end
+
+        subgraph CEF["3. CEF / Chromium"]
+            Chromium["Chromium · Tải trang và tài nguyên"]
+        end
+
+        subgraph Bridge["4. CEF-SDK Integration Bridge"]
+            RequestBridge["RequestBridge · Chuyển request và áp dụng quyết định"]
+            AdBlockAdapter["sdk::AdBlock · Gọi Public C API"]
+        end
+    end
+
+    subgraph SDK["Secure Browser SDK"]
+        API["Public C API"]
+        Core["SDK Core · sb_sdk"]
+        Config["Configuration Manager"]
+
+        subgraph Security["Security Modules"]
+            AdBlock["AdBlock Engine"]
+            Tracker["Tracker Protection"]
+            Script["Script Blocker"]
+            Cookie["Cookie Control"]
+            Popup["Popup Blocker"]
+        end
+
+        Rules["Rule Store"]
+        Stats["Statistics"]
+    end
+
+    User -->|"[1] Bật hoặc tắt"| Toggle
+    Toggle -->|"[1] setEnabled"| AdBlockAdapter
+    Toggle -->|"[1] Reload sau khi đổi trạng thái"| Session
+    Session -->|"[1] ReloadIgnoreCache"| Chromium
+
+    Chromium -->|"[2] GetResourceRequestHandler"| Client
+    Client -->|"[2] Cung cấp handler cho CEF"| RequestBridge
+    RequestBridge -->|"[2] Kiểm tra URL request"| AdBlockAdapter
+
+    AdBlockAdapter -->|"[1] sb_adblock_set_enabled<br/>[2] sb_adblock_check_request"| API
+    API -->|"[1, 2] Chuyển lệnh đến SDK instance"| Core
+    Core -->|"[1] Đổi cờ bật/tắt<br/>[2] Đánh giá request"| AdBlock
+
+    AdBlock -->|"[2] Đọc rule khi đang bật"| Rules
+    AdBlock -->|"[2] Tăng bộ đếm"| Stats
+    AdBlock -.->|"[2] ALLOW hoặc BLOCK qua Core và C API"| AdBlockAdapter
+    AdBlockAdapter -.->|"[2] Trả quyết định"| RequestBridge
+    RequestBridge -.->|"[2] Cho tải, hủy hoặc trả trang 403 nội bộ"| Chromium
+```
 ### 4.1. Phân chia trách nhiệm
 
 | Component | Trách nhiệm |
@@ -199,7 +363,6 @@ flowchart TB
 | Browser Manager | Quản lý browser instances và navigation |
 | CEF | Thực thi browser engine, gửi network requests |
 | CEF-SDK Bridge | Chuyển request từ CEF thành input cho SDK |
-| SDK Manager | Quản lý SDK lifecycle trong ứng dụng |
 | Public C API | Interface giao tiếp giữa app và SDK |
 | SDK Core | Quản lý module và configuration |
 | AdBlock Engine | Phân tích rules và quyết định allow/block |
@@ -473,9 +636,9 @@ Khi thêm module, định nghĩa dữ liệu vào và quyết định của sự
 - Kiểm thử riêng từng engine, kiểm thử tích hợp qua C API và thêm bài đo hiệu năng cho luồng request. GoogleTest trong tài liệu gốc là công cụ đề xuất cho phần unit test mở rộng. Bản demo hiện chạy test C/C++ qua CTest.
 - Tài liệu thiết kế đề xuất ASan để kiểm tra lỗi bộ nhớ, TSan để kiểm tra race condition, `clang-tidy` để phân tích tĩnh và Git để quản lý mã nguồn.
 
-## 8. Mã nguồn và hướng dẫn chạy bản demo hiện tại
+## 8. Mã nguồn và hướng dẫn chạy bản demo tích hợp Qt/CEF
 
-Bản demo hiện nhắm Linux x86_64 với X11 hoặc XWayland, dùng CEF 158 và đã được build bằng GCC 14.2. Matcher của demo hỗ trợ lọc request theo domain và ngoại lệ theo domain hoặc URL chính xác. Lọc phần tử HTML/CSS, lọc script theo đường dẫn và hỗ trợ đầy đủ EasyList/Adblock Plus nằm ngoài phạm vi bản demo.
+Bản demo tích hợp ở commit `982f72c` nhắm Linux x86_64 với X11 hoặc XWayland, dùng CEF 158 và đã được build bằng GCC 14.2. Matcher của demo hỗ trợ lọc request theo domain và ngoại lệ theo domain hoặc URL chính xác. Lọc phần tử HTML/CSS, lọc script theo đường dẫn và hỗ trợ đầy đủ EasyList/Adblock Plus nằm ngoài phạm vi bản demo. [Giai đoạn xây dựng lại giao diện](../docs/designUI.md)
 
 ### 8.1. Cấu trúc mã nguồn bản demo
 

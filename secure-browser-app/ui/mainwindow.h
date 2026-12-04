@@ -4,7 +4,9 @@
 #include <memory>
 
 class BrowserSession;
+class QLabel;
 class QUrl;
+
 namespace sdk {
 class AdBlock;
 }
@@ -14,25 +16,23 @@ class MainWindow;
 }
 
 class MainWindow final : public QMainWindow {
-    Q_OBJECT
-
 public:
-    MainWindow(const sdk::AdBlock& adBlock, BrowserSession& browser);
+    MainWindow(BrowserSession& browser, const sdk::AdBlock& adBlock);
     ~MainWindow() override;
 
-    void startBrowser(const QUrl& url);
+    static QUrl parseAddress(QString address);
+    bool startBrowser(const QUrl& url);
 
 protected:
     bool eventFilter(QObject* object, QEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
 
 private:
+    void updateAdBlockStats();
     int getPixelWidth() const;
     int getPixelHeight() const;
-    void navigateToUrl(const QUrl& url);
-
-    const sdk::AdBlock& m_adBlock;
     BrowserSession& m_browser;
+    const sdk::AdBlock& m_adBlock;
     const std::unique_ptr<Ui::MainWindow> m_ui;
-    int m_exitCode = 0;
+    QLabel* const m_adBlockStatsLabel;
 };

@@ -21,7 +21,7 @@ const AdBlock& Session::getAdBlock() const {
     return m_adBlock;
 }
 
-void Session::HandleDeleter::operator()(sb_sdk* handle) const {
+void Session::HandleDeleter::operator()(sb_sdk_t* handle) const {
     sb_sdk_destroy(handle);
 }
 

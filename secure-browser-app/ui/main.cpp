@@ -17,7 +17,7 @@
 namespace {
 const QString DEFAULT_URL = QStringLiteral("about:blank");
 
-// Keep Qt startup in its own frame so it can retain stack protection.
+// Keep Qt startup in a separate frame with normal stack protection.
 [[gnu::noinline]] int runBrowser(int argc, char** argv, const CefRefPtr<CefRuntime>& runtime) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "xcb");
@@ -27,30 +27,42 @@ const QString DEFAULT_URL = QStringLiteral("about:blank");
     app.setQuitOnLastWindowClosed(false);
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("Qt/CEF AdBlock demo"));
+    parser.setApplicationDescription(QStringLiteral("Qt/CEF browser demo"));
     parser.addHelpOption();
-    const QCommandLineOption rules(QStringLiteral("rules"), QStringLiteral("AdBlock rules file"), QStringLiteral("path"));
-    const QCommandLineOption start(QStringLiteral("url"), QStringLiteral("Initial website"), QStringLiteral("url"), DEFAULT_URL);
-    parser.addOptions({rules, start});
+    const QCommandLineOption start(QStringLiteral("url"), QStringLiteral("Initial HTTP or HTTPS URL"),
+                                   QStringLiteral("url"));
+    const QCommandLineOption rules(QStringLiteral("rules"), QStringLiteral("AdBlock rules file"),
+                                   QStringLiteral("path"));
+    parser.addOptions({start, rules});
     parser.process(app);
+    const auto initialUrl = parser.isSet(start) ? MainWindow::parseAddress(parser.value(start))
+                                               : QUrl(DEFAULT_URL);
+    if (initialUrl.isEmpty()) {
+        qCritical("Enter a valid HTTP or HTTPS URL with --url.");
+        return 2;
+    }
 
     auto* x11 = app.nativeInterface<QNativeInterface::QX11Application>();
     if (!x11 || !x11->display()) {
         qCritical("An X11 display and the Qt xcb platform plugin are required.");
         return 2;
     }
+
     const sdk::Session sdkSession;
     if (!sdkSession.isValid()) {
         qCritical("Could not initialize the AdBlock SDK.");
         return 1;
     }
     const auto& adBlock = sdkSession.getAdBlock();
-    const auto directory = QApplication::applicationDirPath();
-    const auto ruleFile = parser.isSet(rules) ? parser.value(rules) : directory + "/adblock.rules";
-    const auto rulesResult = adBlock.loadRules(QFile::encodeName(ruleFile).constData());
-    if (!rulesResult.isSuccess) {
-        qCritical() << "Could not load" << ruleFile << "(invalid rule line, if applicable:"
-                    << rulesResult.lineError << ")";
+    const auto runtimeDirectory = QApplication::applicationDirPath();
+    const auto ruleFile = parser.isSet(rules) ? parser.value(rules) : runtimeDirectory + "/adblock.rules";
+    const auto ruleResult = adBlock.loadRules(QFile::encodeName(ruleFile).constData());
+    if (!ruleResult.isSuccess) {
+        auto message = qCritical().noquote();
+        message << "Could not load AdBlock rules from" << ruleFile;
+        if (ruleResult.lineError != 0) {
+            message << QStringLiteral("(invalid rule at line %1)").arg(ruleResult.lineError);
+        }
         return 2;
     }
 
@@ -59,14 +71,14 @@ const QString DEFAULT_URL = QStringLiteral("about:blank");
         qCritical("Could not create the temporary browser profile.");
         return 1;
     }
-    if (!runtime->initialize(argc, argv, profile.path().toStdString(), directory.toStdString())) {
+    if (!runtime->initialize(argc, argv, profile.path().toStdString(), runtimeDirectory.toStdString())) {
         return CefGetExitCode();
     }
 
     int result;
     {
-        BrowserSession browser(adBlock, x11->display());
-        MainWindow window(adBlock, browser);
+        BrowserSession browser(x11->display(), adBlock);
+        MainWindow window(browser, adBlock);
         QTimer pump;
         pump.setTimerType(Qt::PreciseTimer);
         bool hasStarted = false;
@@ -75,7 +87,10 @@ const QString DEFAULT_URL = QStringLiteral("about:blank");
             if (runtime->isReady() && !hasStarted) {
                 hasStarted = true;
                 window.show();
-                window.startBrowser(QUrl(parser.value(start)));
+                if (!window.startBrowser(initialUrl)) {
+                    qCritical("CEF failed to create the browser.");
+                    QApplication::exit(1);
+                }
             }
         });
         QTimer::singleShot(15000, &window, [&] {
@@ -87,15 +102,13 @@ const QString DEFAULT_URL = QStringLiteral("about:blank");
         pump.start(10);
         result = app.exec();
     }
-    // CEF callbacks can use AdBlock until shutdown completes.
+    // SDK session outlives CEF and any pending resource callbacks.
     CefShutdown();
     return result;
 }
 }
 
-// Chromium resets the stack canary after a zygote fork. Helper processes
-// return through this entry point with the new canary.
-NO_STACK_PROTECTOR int main(int argc, char** argv) {
+int main(int argc, char** argv) {
     CefRefPtr<CefRuntime> runtime = new CefRuntime;
     const int childResult = CefExecuteProcess(CefMainArgs(argc, argv), runtime, nullptr);
     if (childResult >= 0) {

@@ -5,7 +5,6 @@
 
 namespace sdk {
 
-// Keep the session alive until CEF has stopped all callbacks that use its features.
 class Session final {
 public:
     Session();
@@ -15,10 +14,10 @@ public:
 
 private:
     struct HandleDeleter {
-        void operator()(sb_sdk* handle) const;
+        void operator()(sb_sdk_t* handle) const;
     };
 
-    const std::unique_ptr<sb_sdk, HandleDeleter> m_handle;
+    const std::unique_ptr<sb_sdk_t, HandleDeleter> m_handle;
     const AdBlock m_adBlock;
 };
 

@@ -2,31 +2,31 @@
 #include "cef/sdk/adblock/adblock.h"
 #include "include/wrapper/cef_byte_read_handler.h"
 #include "include/wrapper/cef_stream_resource_handler.h"
+
 #include <QDebug>
-#include <QString>
 #include <QUrl>
 #include <utility>
 
 namespace {
+
 constexpr unsigned char BLOCKED_PAGE[] = R"html(<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <title>Page blocked by AdBlock</title>
 <link rel="icon" href="data:,">
 <h1>Page blocked by AdBlock</h1>
-<p>Turn off AdBlock to load this page.</p>
+<p>This address matches the active AdBlock rules.</p>
 </html>)html";
 
-sdk::AdBlock::ResourceType mapResourceType(cef_resource_type_t type) {
-    using enum sdk::AdBlock::ResourceType;
+sb_resource_type_t mapResourceType(cef_resource_type_t type) {
     switch (type) {
-        case RT_MAIN_FRAME: return DOCUMENT;
-        case RT_SUB_FRAME: return SUBDOCUMENT;
-        case RT_SCRIPT: return SCRIPT;
-        case RT_IMAGE: return IMAGE;
-        case RT_STYLESHEET: return STYLESHEET;
-        case RT_XHR: return XHR;
-        default: return OTHER;
+        case RT_MAIN_FRAME: return SB_RESOURCE_DOCUMENT;
+        case RT_SUB_FRAME: return SB_RESOURCE_SUBDOCUMENT;
+        case RT_SCRIPT: return SB_RESOURCE_SCRIPT;
+        case RT_IMAGE: return SB_RESOURCE_IMAGE;
+        case RT_STYLESHEET: return SB_RESOURCE_STYLESHEET;
+        case RT_XHR: return SB_RESOURCE_XHR;
+        default: return SB_RESOURCE_OTHER;
     }
 }
 
@@ -48,20 +48,14 @@ public:
             }
         }
 
-        m_isDocumentBlocked = false;
-        if (isBlocked) {
-            if (type != RT_MAIN_FRAME) return RV_CANCEL;
-            // Canceling a top-level load leaves the previous page visible.
-            m_isDocumentBlocked = true;
-        }
-        return RV_CONTINUE;
+        m_isDocumentBlocked = isBlocked && type == RT_MAIN_FRAME;
+        return isBlocked && !m_isDocumentBlocked ? RV_CANCEL : RV_CONTINUE;
     }
 
-    CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>,
-                                                     CefRefPtr<CefFrame>,
-                                                     CefRefPtr<CefRequest>) override
-    {
+    CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>,
+                                                     CefRefPtr<CefRequest>) override {
         if (!m_isDocumentBlocked) return nullptr;
+
         const auto stream = CefStreamReader::CreateForHandler(
             new CefByteReadHandler(BLOCKED_PAGE, sizeof(BLOCKED_PAGE) - 1, nullptr));
         return new CefStreamResourceHandler(403, "Forbidden", "text/html",
@@ -76,6 +70,7 @@ private:
     bool m_isDocumentBlocked = false;
     IMPLEMENT_REFCOUNTING(RequestBridge);
 };
+
 }
 
 CefRefPtr<CefResourceRequestHandler> createRequestHandler(

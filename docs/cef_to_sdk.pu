@@ -1,0 +1,58 @@
+@startuml
+title Từ callback CEF đến sb_adblock_check_request()
+autonumber
+
+participant "CEF / Chromium" as CEF
+participant BrowserClient as Client
+participant "cef_request_adapter.cpp" as Factory
+participant RequestBridge as Bridge
+participant "sdk::AdBlock" as Adapter
+participant "Public C API\nadblock_api.cpp" as API
+participant AdBlockEngine as Engine
+
+group 1. CEF lấy handler cho request
+    CEF -> Client : GetRequestHandler()
+    Client --> CEF : this, dưới dạng CefRequestHandler
+
+    CEF -> Client : GetResourceRequestHandler(..., initiator, ...)
+    Client -> Factory : createRequestHandler(m_adBlock, initiator.ToString())
+    Factory -> Bridge : new RequestBridge(adBlock, initiator)
+    Factory --> Client : CefRefPtr<CefResourceRequestHandler>
+    Client --> CEF : Handler trỏ tới RequestBridge
+end
+
+group 2. CEF gọi handler trước khi tải tài nguyên
+    CEF -> Bridge : OnBeforeResourceLoad(browser, frame, request, callback)
+    Bridge -> Bridge : request->GetURL().ToString()
+    Bridge -> Bridge : request->GetResourceType()
+    Bridge -> Bridge : mapResourceType(type)
+    Bridge -> Adapter : isRequestBlocked(url, initiator, sdkResourceType)
+    Adapter -> Adapter : Tạo sb_request_t và biến decision
+    Adapter -> API : sb_adblock_check_request(m_handle, &request, &decision)
+
+    API -> API : Kiểm tra handle, request, URL và con trỏ decision
+    alt Tham số hợp lệ và đánh giá thành công
+        API -> Engine : sdk->m_adBlock.checkRequest(*request)
+        Engine --> API : SB_DECISION_ALLOW hoặc SB_DECISION_BLOCK
+        API -> API : Ghi kết quả vào *decision
+        API --> Adapter : SB_OK
+    else Lỗi tham số hoặc lỗi trong SDK
+        API --> Adapter : SB_ERROR_ARGUMENT hoặc SB_ERROR_INTERNAL
+    end
+
+    Adapter --> Bridge : true khi status là SB_OK và decision là BLOCK
+end
+
+group 3. Bridge chuyển kết quả thành hành động CEF
+    alt Cho phép hoặc SDK trả lỗi
+        Bridge --> CEF : RV_CONTINUE
+    else Chặn tài nguyên con hoặc iframe
+        Bridge --> CEF : RV_CANCEL
+    else Chặn tài liệu chính
+        Bridge -> Bridge : m_isDocumentBlocked = true
+        Bridge --> CEF : RV_CONTINUE
+        CEF -> Bridge : GetResourceHandler()
+        Bridge --> CEF : Handler trả trang HTML 403 nội bộ
+    end
+end
+@enduml

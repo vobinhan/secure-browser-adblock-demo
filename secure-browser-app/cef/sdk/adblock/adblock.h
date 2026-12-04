@@ -1,8 +1,8 @@
 #pragma once
 
+#include "secure_browser/adblock.h"
 #include <cstdint>
-
-struct sb_sdk;
+#include <optional>
 
 namespace sdk {
 
@@ -10,8 +10,6 @@ class Session;
 
 class AdBlock final {
 public:
-    enum class ResourceType { OTHER, DOCUMENT, SUBDOCUMENT, SCRIPT, IMAGE, STYLESHEET, XHR };
-
     struct RuleLoadResult {
         bool isSuccess;
         std::uint64_t lineError;
@@ -21,15 +19,15 @@ public:
     AdBlock& operator=(const AdBlock&) = delete;
 
     RuleLoadResult loadRules(const char* path) const;
-    void setEnabled(bool isEnabled) const;
-    std::uint64_t getBlockedCount() const;
-    bool isRequestBlocked(const char* url, const char* initiator, ResourceType type) const;
+    bool setEnabled(bool isEnabled) const;
+    std::optional<sb_adblock_stats_t> getStats() const;
+    bool isRequestBlocked(const char* url, const char* initiator, sb_resource_type_t type) const;
 
 private:
     friend class Session;
-    explicit AdBlock(sb_sdk* handle);
+    explicit AdBlock(sb_sdk_t* handle);
 
-    sb_sdk* const m_handle;
+    sb_sdk_t* const m_handle;
 };
 
 }

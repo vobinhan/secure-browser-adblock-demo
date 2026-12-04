@@ -1,10 +1,5 @@
-# Example loopback host rule.
+# Loopback host for local tests.
 block-domain 127.0.0.2
-block-domain tpc.googlesyndication.com
-block-domain vn.misumi-ec.com
-block-domain cahss.ed.ac.uk
-# Example exception for an exact URL on the blocked loopback host.
-allow-url http://127.0.0.2:8765/essential.js
 
-# Example domain exception for your own rulesets:
-# allow-domain trusted.ads.example.test
+# Exact URL exception for an essential resource on the blocked host.
+allow-url http://127.0.0.2:8765/essential.js

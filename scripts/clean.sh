@@ -16,7 +16,7 @@ fi
 case "$1" in
     all) directories=(build-script build build-app build-sdk build-sdk-package stage) ;;
     sdk) directories=(build-script/sdk build-script/sdk-install build-sdk build-sdk-package stage) ;;
-    app) directories=(build-script/app build-app) ;;
+    app) directories=(build/app build-script/app build-app) ;;
 esac
 
 hasCleaned=false

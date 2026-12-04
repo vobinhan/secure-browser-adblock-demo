@@ -1,0 +1,48 @@
+@startuml
+title Khởi động Qt và CEF
+participant "main() / runBrowser()" as App
+participant QApplication as Qt
+participant CefRuntime as Runtime
+participant "CEF" as CEF
+participant MainWindow as Window
+
+App -> Runtime : Tạo CefRuntime
+App -> CEF : CefExecuteProcess(args, runtime, nullptr)
+alt Tiến trình con
+    CEF --> App : Mã thoát >= 0
+    App -> App : Trả mã thoát
+else Tiến trình browser
+    CEF --> App : -1
+    App -> Qt : Tạo QApplication với xcb mặc định
+    App -> Qt : Lấy Display* qua QX11Application
+    App -> App : Chuẩn bị profile tạm và đường dẫn tài nguyên
+    App -> Runtime : initialize(...)
+    Runtime -> CEF : CefInitialize(...)
+    CEF -> Runtime : OnBeforeCommandLineProcessing()
+    Runtime --> CEF : Thêm ozone-platform=x11
+    CEF --> Runtime : Kết quả khởi tạo
+    alt Khởi tạo thành công
+        App -> App : Tạo BrowserSession(Display*)
+        App -> Window : Tạo MainWindow(browser)
+        App -> Qt : Đặt timeout 15 giây, bật QTimer 10 ms, gọi exec()
+        loop Khi event loop Qt đang chạy
+            Qt -> App : QTimer::timeout
+            App -> CEF : CefDoMessageLoopWork()
+            opt Context browser đã sẵn sàng
+                CEF -> Runtime : OnContextInitialized()
+                Runtime -> Runtime : m_isReady = true
+            end
+            App -> Runtime : isReady()
+            opt isReady() và chưa tạo browser
+                App -> App : hasStarted = true
+                App -> Window : show()
+                App -> Window : startBrowser(initialUrl)
+                ref over Window, CEF : Tạo cửa sổ Chromium con trong browserView
+            end
+        end
+    else Khởi tạo thất bại
+        App -> CEF : CefGetExitCode()
+        App -> App : Trả mã thoát
+    end
+end
+@enduml

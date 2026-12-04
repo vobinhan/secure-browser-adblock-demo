@@ -5,88 +5,96 @@
 
 #include <QApplication>
 #include <QCloseEvent>
-#include <QFile>
-#include <QFileDialog>
-#include <QMessageBox>
+#include <QLabel>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QUrl>
 
-MainWindow::MainWindow(const sdk::AdBlock& adBlock, BrowserSession& browser)
-    : m_adBlock(adBlock), m_browser(browser), m_ui(std::make_unique<Ui::MainWindow>()) {
+namespace {
+constexpr int ADBLOCK_STATS_INTERVAL_MS = 200;
+}
+
+MainWindow::MainWindow(BrowserSession& browser, const sdk::AdBlock& adBlock)
+    : m_browser(browser), m_adBlock(adBlock), m_ui(std::make_unique<Ui::MainWindow>()),
+      m_adBlockStatsLabel(new QLabel(this)) {
     m_ui->setupUi(this);
     m_ui->browserView->setAttribute(Qt::WA_NativeWindow);
     m_ui->browserView->installEventFilter(this);
 
     connect(m_ui->addressEdit, &QLineEdit::returnPressed, this, [this] {
-        auto value = m_ui->addressEdit->text().trimmed();
-        if (!value.contains(QStringLiteral("://"))) {
-            value.prepend(QStringLiteral("https://"));
-        }
-        const QUrl url(value, QUrl::StrictMode);
-        if (url.isValid() && !url.host().isEmpty() &&
-            (url.scheme() == "http" || url.scheme() == "https") && url.userInfo().isEmpty()) {
-            navigateToUrl(url);
-        } else {
-            m_ui->statusLabel->setText(tr("Enter a valid HTTP or HTTPS URL."));
-        }
-    });
-    connect(m_ui->backButton, &QToolButton::clicked, this, [this] {
-        m_browser.goBack();
-    });
-    connect(m_ui->forwardButton, &QToolButton::clicked, this, [this] {
-        m_browser.goForward();
-    });
-    connect(m_ui->reloadButton, &QToolButton::clicked, this, [this] {
-        m_browser.reload();
-    });
-    connect(m_ui->adblockToggle, &QPushButton::toggled, this, [this](bool isEnabled) {
-        m_adBlock.setEnabled(isEnabled);
-        m_ui->adblockToggle->setText(isEnabled ? tr("AdBlock on") : tr("AdBlock off"));
-        m_browser.reload();
-    });
-    connect(m_ui->loadRulesButton, &QToolButton::clicked, this, [this] {
-        if (m_browser.isClosing()) return;
-        const auto file = QFileDialog::getOpenFileName(this, tr("Load AdBlock rules"));
-        if (file.isEmpty()) return;
-        const auto result = m_adBlock.loadRules(QFile::encodeName(file).constData());
-        if (!result.isSuccess) {
-            QMessageBox::warning(this, tr("Load rules"),
-                result.lineError != 0 ? tr("Invalid rule at line %1.").arg(result.lineError)
-                                      : tr("Could not load this rule file."));
+        const auto url = parseAddress(m_ui->addressEdit->text());
+        if (url.isEmpty()) {
+            m_ui->statusBar->showMessage(tr("Enter a valid HTTP or HTTPS URL."), 5000);
             return;
         }
+        m_ui->statusBar->clearMessage();
+        m_browser.navigate(url.toString(QUrl::FullyEncoded).toStdString());
+    });
+    connect(m_ui->backButton, &QPushButton::clicked, this, [this] { m_browser.goBack(); });
+    connect(m_ui->forwardButton, &QPushButton::clicked, this, [this] { m_browser.goForward(); });
+    connect(m_ui->reloadButton, &QPushButton::clicked, this, [this] { m_browser.reload(); });
+    connect(m_ui->adblockButton, &QPushButton::toggled, this, [this](bool isEnabled) {
+        if (!m_adBlock.setEnabled(isEnabled)) {
+            const QSignalBlocker blocker(m_ui->adblockButton);
+            m_ui->adblockButton->setChecked(!isEnabled);
+            m_ui->statusBar->showMessage(tr("Could not change AdBlock state."), 5000);
+            return;
+        }
+        m_ui->adblockButton->setText(isEnabled ? tr("AdBlock on") : tr("AdBlock off"));
         m_browser.reload();
     });
+
+    m_adBlockStatsLabel->setObjectName(QStringLiteral("adblockStatsLabel"));
+    m_ui->statusBar->addPermanentWidget(m_adBlockStatsLabel);
+    updateAdBlockStats();
+    auto* statsTimer = new QTimer(this);
+    connect(statsTimer, &QTimer::timeout, this, &MainWindow::updateAdBlockStats);
+    statsTimer->start(ADBLOCK_STATS_INTERVAL_MS);
+
     m_browser.setCallbacks({
         .onAddressChange = [this](const std::string& url) {
             m_ui->addressEdit->setText(QString::fromStdString(url));
         },
         .onLoadError = [this](const std::string& error) {
-            m_ui->statusLabel->setText(QString::fromStdString(error));
+            m_ui->statusBar->showMessage(QString::fromStdString(error), 5000);
         },
-        .onClosed = [this] {
-            QTimer::singleShot(0, this, [this] { close(); });
+        .onHistoryChange = [this](bool canGoBack, bool canGoForward) {
+            m_ui->backButton->setEnabled(canGoBack);
+            m_ui->forwardButton->setEnabled(canGoForward);
         },
+        .onClosed = [this] { QTimer::singleShot(0, this, [this] { close(); }); },
     });
-
-    auto* refresh = new QTimer(this);
-    connect(refresh, &QTimer::timeout, this, [this] {
-        m_ui->blockedCountLabel->setText(tr("Blocked this session: %1").arg(m_adBlock.getBlockedCount()));
-        m_ui->backButton->setEnabled(m_browser.canGoBack());
-        m_ui->forwardButton->setEnabled(m_browser.canGoForward());
-    });
-    refresh->start(200);
 }
 
 MainWindow::~MainWindow() = default;
 
-void MainWindow::startBrowser(const QUrl& url) {
-    const auto firstUrl = url.toString(QUrl::FullyEncoded);
-    if (!m_browser.start(m_ui->browserView->winId(), getPixelWidth(), getPixelHeight(),
-                         firstUrl.toStdString())) {
-        qCritical("CEF failed to create the browser.");
-        m_exitCode = 1;
-        close();
+QUrl MainWindow::parseAddress(QString address) {
+    address = address.trimmed();
+    if (!address.contains(QStringLiteral("://"))) {
+        address.prepend(QStringLiteral("https://"));
+    }
+    const QUrl url(address, QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty() ||
+        (url.scheme() != QStringLiteral("http") && url.scheme() != QStringLiteral("https"))) {
+        return {};
+    }
+    return url;
+}
+
+bool MainWindow::startBrowser(const QUrl& url) {
+    m_ui->browserPlaceholder->hide();
+    const bool hasStarted = m_browser.start(m_ui->browserView->winId(), getPixelWidth(), getPixelHeight(),
+                                           url.toString(QUrl::FullyEncoded).toStdString());
+    m_ui->reloadButton->setEnabled(hasStarted);
+    m_ui->adblockButton->setEnabled(hasStarted);
+    return hasStarted;
+}
+
+void MainWindow::updateAdBlockStats() {
+    const auto stats = m_adBlock.getStats();
+    if (stats) {
+        m_adBlockStatsLabel->setText(tr("Blocked: %1   Allowed: %2")
+                                        .arg(stats->blocked).arg(stats->allowed));
     }
 }
 
@@ -99,11 +107,12 @@ bool MainWindow::eventFilter(QObject* object, QEvent* event) {
 
 void MainWindow::closeEvent(QCloseEvent* event) {
     if (m_browser.requestClose()) {
+        m_ui->adblockButton->setEnabled(false);
         event->ignore();
-    } else {
-        event->accept();
-        QApplication::exit(m_exitCode);
+        return;
     }
+    event->accept();
+    QApplication::quit();
 }
 
 int MainWindow::getPixelWidth() const {
@@ -114,11 +123,4 @@ int MainWindow::getPixelWidth() const {
 int MainWindow::getPixelHeight() const {
     const auto* view = m_ui->browserView;
     return qMax(1, qRound(view->height() * view->devicePixelRatioF()));
-}
-
-void MainWindow::navigateToUrl(const QUrl& url) {
-    if (!m_browser.isClosing()) {
-        m_ui->statusLabel->clear();
-        m_browser.navigate(url.toString(QUrl::FullyEncoded).toStdString());
-    }
 }

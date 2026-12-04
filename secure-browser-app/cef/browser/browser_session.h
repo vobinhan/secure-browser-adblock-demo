@@ -15,23 +15,21 @@ public:
     struct Callbacks {
         std::function<void(const std::string&)> onAddressChange;
         std::function<void(const std::string&)> onLoadError;
+        std::function<void(bool, bool)> onHistoryChange;
         std::function<void()> onClosed;
     };
 
-    BrowserSession(const sdk::AdBlock& adBlock, _XDisplay* display);
+    BrowserSession(_XDisplay* display, const sdk::AdBlock& adBlock);
     ~BrowserSession();
 
     void setCallbacks(Callbacks callbacks);
     bool start(std::uintptr_t parentWindow, int width, int height, const std::string& url);
     void resize(int width, int height);
     void navigate(const std::string& url);
-    bool canGoBack() const;
-    bool canGoForward() const;
     void goBack();
     void goForward();
     void reload();
-    bool isClosing() const;
-    // True while the native browser is still open, including while close is pending.
+    // True while Chromium is still open, including while close is pending.
     bool requestClose();
 
 private:

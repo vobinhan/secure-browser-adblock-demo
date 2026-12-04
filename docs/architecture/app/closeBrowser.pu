@@ -1,0 +1,30 @@
+@startuml
+title Đóng browser và dừng CEF
+actor "Người dùng" as User
+participant MainWindow as Window
+participant BrowserSession as Session
+participant "CEF / CefBrowserHost" as CEF
+participant BrowserClient as Client
+participant "Vòng lặp Qt" as Qt
+participant "runBrowser()" as App
+
+User -> Window : Đóng cửa sổ
+Window -> Session : requestClose()
+Session -> Session : m_isClosing = true
+Session -> CEF : CloseBrowser(true)
+Session --> Window : true
+Window -> Window : QCloseEvent::ignore()
+CEF -> Client : OnBeforeClose(browser)
+Client -> Session : m_onClosed()
+Session -> Session : m_browser = nullptr
+Session -> Window : onClosed()
+Window -> Qt : QTimer::singleShot(0, ...)
+Qt -> Window : close() → closeEvent()
+Window -> Session : requestClose()
+Session --> Window : false
+Window -> Window : QCloseEvent::accept()
+Window -> Qt : QApplication::quit()
+Qt --> App : exec() trả về
+App -> App : Hủy timer, MainWindow và BrowserSession
+App -> CEF : CefShutdown()
+@enduml

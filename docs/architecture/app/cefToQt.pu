@@ -1,0 +1,36 @@
+@startuml
+title Tạo cửa sổ Chromium bên trong browserView
+participant "runBrowser()" as App
+participant MainWindow as Window
+participant "Ui::MainWindow / browserView" as View
+participant BrowserSession as Session
+participant "CEF" as CEF
+participant "X11 / XWayland" as Display
+
+App -> Window : Tạo MainWindow(browser)
+Window -> View : setupUi(this) tạo QFrame browserView
+Window -> View : setAttribute(Qt::WA_NativeWindow)
+Window -> View : installEventFilter(this)
+... CEF đã sẵn sàng ...
+App -> Window : show()
+App -> Window : startBrowser(initialUrl)
+Window -> View : Ẩn browserPlaceholder
+Window -> View : browserView->winId()
+View --> Window : XID của cửa sổ cha
+Window -> Window : getPixelWidth() và getPixelHeight()
+Window -> Session : start(parentXid, widthPx, heightPx, url)
+Session -> Session : CefWindowInfo::SetAsChild(parentXid, bounds)
+Session -> Session : Chọn CEF_RUNTIME_STYLE_ALLOY
+Session -> CEF : CefBrowserHost::CreateBrowserSync(...)
+alt Tạo browser thành công
+    CEF -> Display : Tạo cửa sổ Chromium con dưới parentXid
+    CEF --> Session : CefRefPtr<CefBrowser>
+    Session --> Window : true
+    Window -> View : Bật nút Reload
+else Tạo browser thất bại
+    CEF --> Session : nullptr
+    Session --> Window : false
+    Window --> App : startBrowser() trả false
+    App -> App : Báo lỗi và gọi QApplication::exit(1)
+end
+@enduml

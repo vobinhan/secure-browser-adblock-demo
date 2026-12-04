@@ -1,26 +1,8 @@
 #include "adblock.h"
-#include "secure_browser/adblock.h"
 
 namespace sdk {
-namespace {
 
-sb_resource_type_t toSdkResourceType(AdBlock::ResourceType type) {
-    using enum AdBlock::ResourceType;
-    switch (type) {
-        case OTHER: return SB_RESOURCE_OTHER;
-        case DOCUMENT: return SB_RESOURCE_DOCUMENT;
-        case SUBDOCUMENT: return SB_RESOURCE_SUBDOCUMENT;
-        case SCRIPT: return SB_RESOURCE_SCRIPT;
-        case IMAGE: return SB_RESOURCE_IMAGE;
-        case STYLESHEET: return SB_RESOURCE_STYLESHEET;
-        case XHR: return SB_RESOURCE_XHR;
-    }
-    return SB_RESOURCE_OTHER;
-}
-
-}
-
-AdBlock::AdBlock(sb_sdk* handle) : m_handle(handle) {}
+AdBlock::AdBlock(sb_sdk_t* handle) : m_handle(handle) {}
 
 AdBlock::RuleLoadResult AdBlock::loadRules(const char* path) const {
     std::uint64_t lineError = 0;
@@ -28,21 +10,21 @@ AdBlock::RuleLoadResult AdBlock::loadRules(const char* path) const {
     return {status == SB_OK, lineError};
 }
 
-void AdBlock::setEnabled(bool isEnabled) const {
-    sb_adblock_set_enabled(m_handle, isEnabled);
+bool AdBlock::setEnabled(bool isEnabled) const {
+    return sb_adblock_set_enabled(m_handle, isEnabled) == SB_OK;
 }
 
-std::uint64_t AdBlock::getBlockedCount() const {
+std::optional<sb_adblock_stats_t> AdBlock::getStats() const {
     sb_adblock_stats_t stats{};
-    sb_adblock_get_stats(m_handle, &stats);
-    return stats.blocked;
+    if (sb_adblock_get_stats(m_handle, &stats) != SB_OK) return std::nullopt;
+    return stats;
 }
 
-bool AdBlock::isRequestBlocked(const char* url, const char* initiator, ResourceType type) const {
-    const sb_request_t request{url, initiator, toSdkResourceType(type)};
+bool AdBlock::isRequestBlocked(const char* url, const char* initiator, sb_resource_type_t type) const {
+    const sb_request_t request{url, initiator, type};
     sb_decision_t decision = SB_DECISION_ALLOW;
-    return sb_adblock_check_request(m_handle, &request, &decision) == SB_OK &&
-           decision == SB_DECISION_BLOCK;
+    const auto status = sb_adblock_check_request(m_handle, &request, &decision);
+    return status == SB_OK && decision == SB_DECISION_BLOCK;
 }
 
 }
