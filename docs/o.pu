@@ -1,9 +1,0 @@
-flowchart LR
-    UI["Qt UI"] -->|"Điều hướng"| Browser["BrowserSession"]
-    Browser --> CEF["CEF / Chromium"]
-    CEF -->|"Callback tài nguyên"| Bridge["CEF-SDK Bridge"]
-    Bridge -->|"Áp dụng quyết định"| CEF
-    Bridge -->|"Kiểm tra request"| Session["SDK session phía App"]
-    UI -->|"Bật/tắt · nạp rule · đọc thống kê"| Session
-    Session --> API["Public C API"]
-    API --> Engine["sb_sdk → AdBlockEngine"]

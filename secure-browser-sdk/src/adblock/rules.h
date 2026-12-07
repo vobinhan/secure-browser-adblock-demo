@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace sb::adblock {
 struct RuleSet {
@@ -15,6 +16,7 @@ struct RuleSet {
     Keys m_blockedDomains;
     Keys m_allowedDomains;
     Keys m_allowedUrls;
+    std::vector<std::string> m_blockedUrlPrefixes;
 };
 
 sb_status_t parseRuleFile(const char* path, uint64_t* lineError,

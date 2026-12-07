@@ -1,5 +1,0 @@
-# Loopback host for local tests.
-block-domain 127.0.0.2
-
-# Exact URL exception for an essential resource on the blocked host.
-allow-url http://127.0.0.2:8765/essential.js

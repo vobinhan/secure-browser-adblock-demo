@@ -16,7 +16,7 @@
   <widget class="QWidget" name="centralWidget">
    <layout class="QVBoxLayout" name="mainLayout" stretch="0,1">
     <item>
-     <widget class="QWidget" name="navigationBar" native="true">
+     <widget class="QWidget" name="navigationBar">
       <property name="minimumSize">
        <size>
         <width>0</width>
@@ -69,7 +69,7 @@
        <item>
         <widget class="QLineEdit" name="addressEdit">
          <property name="placeholderText">
-          <string>Enter a URL</string>
+          <string>Open a URL</string>
          </property>
         </widget>
        </item>
@@ -93,23 +93,7 @@
      </widget>
     </item>
     <item>
-     <widget class="QFrame" name="browserView">
-      <property name="frameShape">
-       <enum>QFrame::StyledPanel</enum>
-      </property>
-      <layout class="QVBoxLayout" name="browserLayout">
-       <item>
-        <widget class="QLabel" name="browserPlaceholder">
-         <property name="text">
-          <string>Browser view — UI preview</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
-         </property>
-        </widget>
-       </item>
-      </layout>
-     </widget>
+     <widget class="QWidget" name="browserView"/>
     </item>
    </layout>
   </widget>

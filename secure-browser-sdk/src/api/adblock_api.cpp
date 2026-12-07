@@ -9,7 +9,7 @@ sb_status_t sb_adblock_load_rules(sb_sdk_t* sdk, const char* path, uint64_t* lin
         return SB_ERROR_ARGUMENT;
     }
     try {
-        return sdk->m_adBlock.loadRules(path, lineError);
+        return sdk->m_security.getAdBlock().loadRules(path, lineError);
     } catch (...) {
         return SB_ERROR_INTERNAL;
     }
@@ -24,7 +24,7 @@ sb_status_t sb_adblock_check_request(sb_sdk_t* sdk, const sb_request_t* request,
         return SB_ERROR_ARGUMENT;
     }
     try {
-        *decision = sdk->m_adBlock.checkRequest(*request);
+        *decision = sdk->m_security.getAdBlock().checkRequest(*request);
         return SB_OK;
     } catch (...) {
         return SB_ERROR_INTERNAL;
@@ -35,7 +35,7 @@ sb_status_t sb_adblock_set_enabled(sb_sdk_t* sdk, int isEnabled) {
     if (!sdk) {
         return SB_ERROR_ARGUMENT;
     }
-    sdk->m_adBlock.setEnabled(isEnabled != 0);
+    sdk->m_security.getAdBlock().setEnabled(isEnabled != 0);
     return SB_OK;
 }
 
@@ -43,6 +43,6 @@ sb_status_t sb_adblock_get_stats(sb_sdk_t* sdk, sb_adblock_stats_t* stats) {
     if (!sdk || !stats) {
         return SB_ERROR_ARGUMENT;
     }
-    *stats = sdk->m_adBlock.getStats();
+    *stats = sdk->m_security.getAdBlock().getStats();
     return SB_OK;
 }

@@ -23,7 +23,9 @@ typedef enum {
     SB_ERROR_ARGUMENT = 1,
     SB_ERROR_IO = 2,
     SB_ERROR_RULE = 3,
-    SB_ERROR_INTERNAL = 4
+    SB_ERROR_INTERNAL = 4,
+    SB_ERROR_STATE = 5,
+    SB_ERROR_THREAD = 6
 } sb_status_t;
 
 typedef struct {
@@ -32,7 +34,8 @@ typedef struct {
 
 /* NULL config uses defaults (AdBlock enabled). The caller owns the handle. */
 SB_API sb_status_t sb_sdk_create(const sb_sdk_config_t* config, sb_sdk_t** sdk);
-/* Stop and join all callers before destroying. Accepts NULL. */
+/* Stop and join all callers before destroying. Shut down the browser runtime
+   first if it was started. Accepts NULL. */
 SB_API void sb_sdk_destroy(sb_sdk_t* sdk);
 SB_API const char* sb_sdk_version(void);
 

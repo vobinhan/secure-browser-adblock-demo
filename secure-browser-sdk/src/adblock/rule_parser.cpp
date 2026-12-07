@@ -25,12 +25,20 @@ bool addRule(RuleSet& rules, std::string_view line)
         return false;
     }
     const auto value = trimRuleLine(line.substr(split));
-    if (action == "allow-url") {
+    const bool isUrlPrefix = action == "block-url-prefix";
+    if (action == "allow-url" || isUrlPrefix) {
+        if (isUrlPrefix && (value.empty() || value.back() != '/' || value.find('?') != value.npos)) {
+            return false;
+        }
         auto url = value.find('#') == value.npos ? parseUrl(value, true) : std::nullopt;
         if (!url) {
             return false;
         }
-        rules.m_allowedUrls.insert(std::move(url->m_key));
+        if (isUrlPrefix) {
+            rules.m_blockedUrlPrefixes.push_back(std::move(url->m_key));
+        } else {
+            rules.m_allowedUrls.insert(std::move(url->m_key));
+        }
         return true;
     }
     auto host = normalizeHost(value);

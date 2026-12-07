@@ -23,6 +23,9 @@ int main(void) {
           "block-domain ads.example.test\n"
           "allow-domain trusted.ads.example.test\n"
           "allow-url HTTPS://ADS.EXAMPLE.TEST.:443/keep.js?v=1\n"
+          "block-url-prefix HTTPS://CDN.EXAMPLE.TEST.:443/assets/ads/\n"
+          "block-url-prefix https://trusted.ads.example.test/banners/\n"
+          "allow-url https://cdn.example.test/assets/ads/keep.js\n"
           "block-domain 127.0.0.2\n", rules);
     REQUIRE(fclose(rules) == 0);
 
@@ -40,6 +43,13 @@ int main(void) {
         {"https://ads.example.test/keep.js?v=2", SB_DECISION_BLOCK},
         {"https://ads.example.test:444/keep.js?v=1", SB_DECISION_BLOCK},
         {"https://example.test/ads-code.js", SB_DECISION_ALLOW},
+        {"https://cdn.example.test/assets/ads/banner.js?v=1", SB_DECISION_BLOCK},
+        {"https://cdn.example.test/assets/ads/", SB_DECISION_BLOCK},
+        {"https://cdn.example.test/assets/ads/keep.js", SB_DECISION_ALLOW},
+        {"https://cdn.example.test/assets/ads-manager/script.js", SB_DECISION_ALLOW},
+        {"https://cdn.example.test:444/assets/ads/banner.js", SB_DECISION_ALLOW},
+        {"https://other.cdn.example.test/assets/ads/banner.js", SB_DECISION_ALLOW},
+        {"https://trusted.ads.example.test/banners/banner.js", SB_DECISION_ALLOW},
         {"http://127.0.0.2:8080/banner", SB_DECISION_BLOCK},
         {"http://127.0.0.1:8080/banner", SB_DECISION_ALLOW},
         {"http://ads.example.test@safe.example.test/", SB_DECISION_ALLOW},
@@ -58,19 +68,26 @@ int main(void) {
         }
     }
     sb_adblock_stats_t stats = {0, 0};
-    REQUIRE(sb_adblock_get_stats(sdk, &stats) == SB_OK && stats.blocked == 5 && stats.allowed == 11);
+    REQUIRE(sb_adblock_get_stats(sdk, &stats) == SB_OK && stats.blocked == 7 && stats.allowed == 16);
     sb_request_t ad = {"https://ads.example.test/banner.js", NULL, SB_RESOURCE_SCRIPT};
     sb_decision_t decision;
     REQUIRE(sb_adblock_set_enabled(sdk, 0) == SB_OK);
     REQUIRE(sb_adblock_check_request(sdk, &ad, &decision) == SB_OK && decision == SB_DECISION_ALLOW);
     REQUIRE(sb_adblock_set_enabled(sdk, 1) == SB_OK);
 
-    rules = fopen(path, "wb");
-    REQUIRE(rules);
-    fputs("allow-domain ads.example.test\n||not-supported.example^\n", rules);
-    REQUIRE(fclose(rules) == 0);
-    REQUIRE(sb_adblock_load_rules(sdk, path, &line) == SB_ERROR_RULE && line == 2);
-    REQUIRE(sb_adblock_check_request(sdk, &ad, &decision) == SB_OK && decision == SB_DECISION_BLOCK);
+    const char* invalid_rules[] = {
+        "||not-supported.example^\n",
+        "block-url-prefix https://cdn.example.test/assets/ads\n"
+    };
+    for (size_t i = 0; i < sizeof invalid_rules / sizeof invalid_rules[0]; ++i) {
+        rules = fopen(path, "wb");
+        REQUIRE(rules);
+        fputs("allow-domain ads.example.test\n", rules);
+        fputs(invalid_rules[i], rules);
+        REQUIRE(fclose(rules) == 0);
+        REQUIRE(sb_adblock_load_rules(sdk, path, &line) == SB_ERROR_RULE && line == 2);
+        REQUIRE(sb_adblock_check_request(sdk, &ad, &decision) == SB_OK && decision == SB_DECISION_BLOCK);
+    }
     REQUIRE(remove(path) == 0);
     REQUIRE(sb_adblock_load_rules(sdk, path, &line) == SB_ERROR_IO && line == 0);
     REQUIRE(sb_adblock_check_request(sdk, NULL, &decision) == SB_ERROR_ARGUMENT &&

@@ -18,5 +18,10 @@ sb_status_t sb_sdk_create(const sb_sdk_config_t* config, sb_sdk_t** sdk)
     }
 }
 
-void sb_sdk_destroy(sb_sdk_t* sdk) { delete sdk; }
+void sb_sdk_destroy(sb_sdk_t* sdk) {
+#ifdef SB_WITH_CEF
+    if (sdk && sdk->m_runtime.isInitialized()) return;
+#endif
+    delete sdk;
+}
 const char* sb_sdk_version(void) { return "1.0.0"; }
