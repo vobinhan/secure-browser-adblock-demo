@@ -10,11 +10,11 @@ sb_status_t AdBlockEngine::loadRules(const char* path, uint64_t* lineError) {
     return status;
 }
 
-sb_decision_t AdBlockEngine::checkRequest(const sb_request_t& request) {
+sb_decision_t AdBlockEngine::checkRequest(std::string_view targetUrl) {
     auto decision = SB_DECISION_ALLOW;
     if (m_isEnabled.load()) {
         const auto rules = m_rules.getSnapshot();
-        decision = matchRequest(*rules, request);
+        decision = matchRequest(*rules, targetUrl);
     }
     auto& counter = decision == SB_DECISION_BLOCK ? m_blockedCount : m_allowedCount;
     counter.fetch_add(1, std::memory_order_relaxed);

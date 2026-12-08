@@ -34,7 +34,7 @@ public:
                  const void* buffer, int width, int height) override;
     CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
         CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>, bool, bool,
-        const CefString& initiator, bool&) override;
+        const CefString&, bool&) override;
 
     CefRefPtr<CefBrowser> getActiveBrowser() const;
     void setViewport(const sb_viewport_t& viewport);

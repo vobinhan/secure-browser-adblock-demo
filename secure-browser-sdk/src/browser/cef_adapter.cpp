@@ -16,22 +16,9 @@ constexpr unsigned char BLOCKED_PAGE[] = R"html(<!doctype html>
 </body>
 </html>)html";
 
-sb_resource_type_t mapResourceType(cef_resource_type_t type) {
-    switch (type) {
-        case RT_MAIN_FRAME: return SB_RESOURCE_DOCUMENT;
-        case RT_SUB_FRAME: return SB_RESOURCE_SUBDOCUMENT;
-        case RT_SCRIPT: return SB_RESOURCE_SCRIPT;
-        case RT_IMAGE: return SB_RESOURCE_IMAGE;
-        case RT_STYLESHEET: return SB_RESOURCE_STYLESHEET;
-        case RT_XHR: return SB_RESOURCE_XHR;
-        default: return SB_RESOURCE_OTHER;
-    }
-}
-
 class AdBlockRequestHandler final : public CefResourceRequestHandler {
 public:
-    AdBlockRequestHandler(SecurityManager& security, std::string initiator)
-        : m_security(security), m_initiator(std::move(initiator)) {}
+    explicit AdBlockRequestHandler(SecurityManager& security) : m_security(security) {}
 
     ReturnValue OnBeforeResourceLoad(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>,
                                      CefRefPtr<CefRequest> request, CefRefPtr<CefCallback>) override {
@@ -39,12 +26,9 @@ public:
         bool isBlocked = false;
         try {
             const auto url = request->GetURL().ToString();
-            const auto type = request->GetResourceType();
-            const sb_request_t input{url.c_str(), m_initiator.empty() ? nullptr : m_initiator.c_str(),
-                                     mapResourceType(type)};
-            isBlocked = m_security.getAdBlock().checkRequest(input) == SB_DECISION_BLOCK;
+            isBlocked = m_security.getAdBlock().checkRequest(url) == SB_DECISION_BLOCK;
             if (!isBlocked) return RV_CONTINUE;
-            if (type != RT_MAIN_FRAME) return RV_CANCEL;
+            if (request->GetResourceType() != RT_MAIN_FRAME) return RV_CANCEL;
 
             // Commit a local page so a blocked reload replaces the previously visible document.
             const auto stream = CefStreamReader::CreateForHandler(
@@ -68,7 +52,6 @@ public:
 
 private:
     SecurityManager& m_security;
-    const std::string m_initiator;
     CefRefPtr<CefResourceHandler> m_blockedPage;
     IMPLEMENT_REFCOUNTING(AdBlockRequestHandler);
 };
@@ -132,9 +115,9 @@ void CefAdapter::emitFrame(const sb_frame_t& frame) {
 
 CefRefPtr<CefResourceRequestHandler> CefAdapter::GetResourceRequestHandler(
     CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>, bool, bool,
-    const CefString& initiator, bool&) {
+    const CefString&, bool&) {
     try {
-        return new AdBlockRequestHandler(m_security, initiator.ToString());
+        return new AdBlockRequestHandler(m_security);
     } catch (...) {
         return nullptr;
     }

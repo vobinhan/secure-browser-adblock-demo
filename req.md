@@ -13,10 +13,9 @@ Yeu cau:
 | Programming Language | C++17 cho policy, C++20 cho bản tích hợp CEF | Ngôn ngữ phát triển SDK |
 | Browser Engine | CEF | Nhúng Chromium vào ứng dụng |
 | Browser Core | Chromium | Xử lý HTML, CSS, JavaScript, Network |
-| UI Framework | Qt 6 | Xây dựng giao diện Browser |
+| Giao diện host | Qt 6 hoặc toolkit của ứng dụng | Điều khiển SDK qua C API |
 | Build System | CMake | Build SDK và Browser |
 | Compiler | GCC / Clang / MSVC | Biên dịch đa nền tảng |
-| Testing | GoogleTest | Unit Test và Integration Test |
 | Debugging | GDB / ASan | Debug và kiểm tra memory |
 
 
@@ -24,41 +23,47 @@ Cách hoạt động
 1. Ứng dụng khởi tạo SDK.
 2. SDK khởi tạo CEF/Chromium.
 3. Ứng dụng yêu cầu SDK tạo Browser.
-4. Demo Qt lấy XID từ `browserView->winId()` và gọi `sb_browser_create_child()`. SDK gọi `CefWindowInfo::SetAsChild()` để nhúng Chromium vào Qt.
+4. Khi nhúng cửa sổ con X11, host truyền XID qua `sb_browser_create_child()`. SDK tạo cửa sổ con bằng `CefWindowInfo::SetAsChild()`.
 5. Ứng dụng gọi API để điều khiển Browser.
 6. SDK quản lý request interception và security logic.
-7. CEF hiển thị trang và nhận input trong cửa sổ con. Qt điều khiển điều hướng, AdBlock và resize qua C API.
+7. CEF hiển thị trang và nhận input trong cửa sổ con. Host gọi C API để điều hướng, bật/tắt AdBlock và đổi kích thước.
 
 **Các chế độ hiển thị của SDK**
 
-- Demo dùng `sb_runtime_initialize_x11()` và `sb_browser_create_child()`. Public C API nhận XID của vùng chứa. CEF vẽ trực tiếp trong cửa sổ con.
+- Host nhúng cửa sổ con X11 dùng `sb_runtime_initialize_x11()` và `sb_browser_create_child()`. Public C API nhận XID của vùng chứa. CEF vẽ trực tiếp trong cửa sổ con.
 - Host dùng cửa sổ riêng gọi `sb_runtime_initialize_windowed()` và `sb_browser_create_window()`.
 - Host dùng OSR gọi `sb_runtime_initialize()` và `sb_browser_create()`. SDK cho host mượn khung hình BGRA qua callback `on_frame`. Host gửi viewport và input qua Public C API.
 
-Khi có request, CEF gọi `CefAdapter::GetResourceRequestHandler()` để lấy `AdBlockRequestHandler`, rồi gọi `OnBeforeResourceLoad()` của handler này. Handler chuyển request thành `sb_request_t` và gọi `SecurityManager::getAdBlock().checkRequest()` trong SDK. CEF thực thi quyết định trả về. Nút AdBlock và bộ đếm trên Qt dùng Public C API để điều khiển và đọc trạng thái của cùng engine. [Sơ đồ xử lý AdBlock](docs/adblock.md) · [Build và tích hợp SDK](secure-browser-sdk/README.md)
+**Hiện trạng:** `CefAdapter::GetResourceRequestHandler()` tạo `AdBlockRequestHandler`. Khi CEF gọi `OnBeforeResourceLoad()`, handler lấy URL đích và gọi `SecurityManager::getAdBlock().checkRequest(url)`. Host dùng Public C API để bật/tắt AdBlock và đọc bộ đếm. [Luồng AdBlock hiện tại](docs/adblock.md) · [Build và tích hợp SDK](secure-browser-sdk/README.md)
 
+## Kiến trúc mở rộng các tính năng bảo mật
+
+Sơ đồ dưới đây là thiết kế mở rộng. `SecurityManager` sở hữu các module và chuyển sự kiện đến policy tương ứng. `ResourceRequestHandler` dùng chung cho các tính năng xử lý tài nguyên, với một instance và trạng thái riêng cho mỗi request.
 
 ```mermaid
 flowchart TB
-    subgraph APP["Browser Application - Qt6"]
-        A["MainWindow"]
-        B["Address Bar"]
-        C["Navigation Controller"]
-        T["Nút AdBlock và bộ đếm"]
-        V["browserView · QWidget native"]
+    subgraph APP["Ứng dụng tích hợp SDK"]
+        A["Giao diện ứng dụng"]
+        C["Điều hướng"]
+        T["Cấu hình và thống kê bảo mật"]
+        V["Cửa sổ cha X11"]
     end
 
     subgraph SDK["Secure Browser SDK - C++"]
-        E["Public C API · Lệnh điều khiển"]
+        E["Public C API"]
         F["SDK Core"]
         R["CEF Runtime"]
         G["Browser Manager"]
         H["CefAdapter · Vòng đời và đăng ký request handler"]
-        Q["AdBlockRequestHandler"]
-        I["Security Manager"]
-        J["AdBlockEngine"]
-        K["Popup Blocker · Dự kiến"]
-        L["Tracker Blocker · Dự kiến"]
+        Q["ResourceRequestHandler · Một instance mỗi request"]
+        subgraph SECURITY["Các module bảo mật"]
+            I["SecurityManager"]
+            J["AdBlockEngine"]
+            L["Tracker Protection · Dự kiến"]
+            S["Script Blocker · Dự kiến"]
+            CC["Cookie Control · Dự kiến"]
+            K["Popup Blocker · Dự kiến"]
+        end
     end
 
     subgraph ENGINE["CEF / Chromium"]
@@ -68,14 +73,12 @@ flowchart TB
         W["Cửa sổ con Chromium"]
     end
 
-    A --> B
     A --> C
     A --> T
     A --> V
 
-    B --> E
     C --> E
-    T -->|"sb_adblock_set_enabled · sb_adblock_get_stats"| E
+    T -->|"Nạp policy, bật/tắt, đọc bộ đếm"| E
     V -->|"XID và kích thước pixel"| E
 
     E --> F
@@ -84,9 +87,11 @@ flowchart TB
     G --> H
     F --> I
 
-    I -.->|"Sở hữu"| J
-    I -.-> K
-    I -.-> L
+    I -->|"Xét rule quảng cáo"| J
+    I -->|"Xét tracker và ngữ cảnh site"| L
+    I -->|"Xét script tải qua mạng"| S
+    I -->|"Xét gửi hoặc lưu cookie"| CC
+    I -->|"Xét nguồn mở và user gesture"| K
 
     G -->|"SetAsChild()"| W
     W --> M
@@ -98,7 +103,19 @@ flowchart TB
     O -->|"GetResourceRequestHandler()"| H
     H -->|"Tạo cho request"| Q
     O -->|"OnBeforeResourceLoad(request)"| Q
-    Q -->|"getAdBlock().checkRequest(sb_request_t)"| J
-    J -->|"ALLOW hoặc BLOCK"| Q
+    Q -->|"checkResourceRequest()"| I
+    I -->|"Quyết định tải tài nguyên"| Q
     Q -->|"Cho tải, hủy hoặc trả HTML 403 nội bộ"| O
+
+    O -->|"GetCookieAccessFilter()"| Q
+
+    M -->|"OnBeforePopup()"| H
+    H -->|"checkPopup()"| I
+    I -->|"Quyết định tạo popup"| H
+    H -->|"Cho tạo hoặc hủy popup"| M
+    H -->|"Theo dõi vòng đời popup được phép"| G
 ```
+
+- **Request tài nguyên.** `SecurityManager` xét các policy đang bật theo thứ tự đề xuất **AdBlock → Tracker Protection → Script Blocker**. Quyết định `BLOCK` đầu tiên kết thúc đánh giá. Ngoại lệ trong một module cho request đi tiếp đến policy kế tiếp. Mỗi request bị chặn được ghi một lần theo module ra quyết định.
+- **Cookie.** `CefCookieAccessFilter` hỏi Cookie Control ở thời điểm gửi hoặc lưu từng cookie.
+- **Popup.** `CefAdapter::OnBeforePopup()` hỏi `SecurityManager` trước khi CEF tạo popup. `BrowserManager` theo dõi vòng đời những popup được phép tạo.

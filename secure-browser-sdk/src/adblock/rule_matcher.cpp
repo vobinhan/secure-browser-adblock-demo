@@ -21,9 +21,9 @@ bool hasMatchingDomain(const RuleSet::Keys& rules, const std::string& host) {
 }
 }
 
-sb_decision_t matchRequest(const RuleSet& rules, const sb_request_t& request) {
+sb_decision_t matchRequest(const RuleSet& rules, std::string_view targetUrl) {
     const bool isKeyRequired = !rules.m_allowedUrls.empty() || !rules.m_blockedUrlPrefixes.empty();
-    const auto url = parseUrl(request.url, isKeyRequired);
+    const auto url = parseUrl(targetUrl, isKeyRequired);
     if (!url || rules.m_allowedUrls.count(url->m_key) != 0 ||
         hasMatchingDomain(rules.m_allowedDomains, url->m_host)) {
         return SB_DECISION_ALLOW;

@@ -9,7 +9,7 @@ flowchart LR
     CEF["CEF / Chromium"] -->|"GetResourceRequestHandler()"| Client["CefAdapter"]
     Client -->|"Tạo handler"| Adapter["AdBlockRequestHandler"]
     CEF -->|"OnBeforeResourceLoad(request)"| Adapter
-    Adapter -->|"getAdBlock().checkRequest(sb_request_t)"| Engine["AdBlockEngine"]
+    Adapter -->|"getAdBlock().checkRequest(url)"| Engine["AdBlockEngine"]
     Security -.->|"Sở hữu"| Engine
     Engine -->|"Lấy snapshot"| Store["RuleStore"]
     Engine -->|"So khớp URL"| Matcher["Rule matcher"]
@@ -46,9 +46,9 @@ sequenceDiagram
 
 ## Đánh giá request
 
-`GetResourceRequestHandler()` tạo handler cho request. CEF gọi `OnBeforeResourceLoad()` trên luồng I/O. Handler lấy URL đích, initiator và loại tài nguyên, rồi chuyển thành `sb_request_t`. Matcher hiện dùng URL đích và xét theo thứ tự **ngoại lệ URL → ngoại lệ domain → domain chặn → tiền tố URL chặn → cho phép mặc định**. Khi tắt AdBlock, engine cho phép request và tăng `allowed`. Khi bật, engine tăng đúng một bộ đếm theo quyết định. [CEF Adapter](../secure-browser-sdk/src/browser/cef_adapter.cpp) · [Engine](../secure-browser-sdk/src/adblock/engine.cpp) · [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp)
+`GetResourceRequestHandler()` tạo handler cho request. CEF gọi `OnBeforeResourceLoad()` trên luồng I/O. Handler chuyển URL đích vào engine. Matcher xét theo thứ tự **ngoại lệ URL → ngoại lệ domain → domain chặn → tiền tố URL chặn → cho phép mặc định**. Khi tắt AdBlock, engine cho phép request và tăng `allowed`. Khi bật, engine tăng đúng một bộ đếm theo quyết định. Handler đọc loại tài nguyên khi cần áp dụng quyết định chặn. [CEF Adapter](../secure-browser-sdk/src/browser/cef_adapter.cpp) · [Engine](../secure-browser-sdk/src/adblock/engine.cpp) · [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp)
 
-`MainWindow` gọi `sb_adblock_set_enabled()` rồi yêu cầu tải lại trang. Bộ đếm cộng dồn trong suốt vòng đời SDK. Sau khi tắt AdBlock, `Blocked` giữ số đã đếm trước đó. Khi bật, `Blocked` tăng với các request mới khớp rule. `Allowed` tăng cho thấy request đã được engine đánh giá và được phép tải. [Luồng nút bật/tắt](../secure-browser-app/ui/mainwindow.cpp) · [C API](../secure-browser-sdk/src/api/adblock_api.cpp)
+Host có thể gọi `sb_adblock_set_enabled()` rồi yêu cầu tải lại trang. Bộ đếm cộng dồn trong suốt vòng đời SDK. Sau khi tắt AdBlock, `Blocked` giữ số đã đếm trước đó. Khi bật, `Blocked` tăng với các request mới khớp rule. `Allowed` tăng cho thấy request đã được engine đánh giá và được phép tải. [C API](../secure-browser-sdk/src/api/adblock_api.cpp)
 
 ```mermaid
 sequenceDiagram
@@ -60,16 +60,16 @@ sequenceDiagram
     participant Store as RuleStore
     participant Matcher as Rule matcher
 
-    CEF->>Adapter: GetResourceRequestHandler(initiator)
+    CEF->>Adapter: GetResourceRequestHandler()
     Adapter-->>CEF: Handler của request
     CEF->>Handler: OnBeforeResourceLoad(request)
     Handler->>Security: getAdBlock()
     Security-->>Handler: Engine của SDK instance
-    Handler->>Engine: checkRequest(sb_request_t)
+    Handler->>Engine: checkRequest(url)
     alt AdBlock bật
         Engine->>Store: getSnapshot()
         Store-->>Engine: shared_ptr tới bộ rule bất biến
-        Engine->>Matcher: matchRequest(snapshot, request)
+        Engine->>Matcher: matchRequest(snapshot, url)
         Matcher-->>Engine: ALLOW hoặc BLOCK
     else AdBlock tắt
         Engine->>Engine: ALLOW

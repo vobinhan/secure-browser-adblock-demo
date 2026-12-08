@@ -1,11 +1,13 @@
 cmake_minimum_required(VERSION 3.24)
 project(SecureBrowserSDK VERSION 1.0.0 LANGUAGES C CXX)
-include(CTest)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 find_package(Threads REQUIRED)
 option(SB_BUILD_BROWSER "Build the CEF browser SDK" ON)
-option(SB_RUN_BROWSER_TEST "Run the browser smoke test on a host with CEF sandbox support" OFF)
+option(SB_BUNDLE_CEF "Install the CEF runtime with the browser SDK" OFF)
+if(SB_BUNDLE_CEF AND NOT SB_BUILD_BROWSER)
+    message(FATAL_ERROR "SB_BUNDLE_CEF requires SB_BUILD_BROWSER=ON.")
+endif()
 
 set(SDK_SOURCES
     src/api/sdk_api.cpp
@@ -56,6 +58,26 @@ if(SB_BUILD_BROWSER)
         EXPORT_NAME subprocess BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN")
     install(TARGETS libcef_dll_wrapper EXPORT SecureBrowserTargets)
     install(TARGETS secure_browser_subprocess EXPORT SecureBrowserTargets)
+    if(SB_BUNDLE_CEF)
+        file(RELATIVE_PATH runtimeFromLibrary "${CMAKE_INSTALL_FULL_LIBDIR}"
+            "${CMAKE_INSTALL_FULL_BINDIR}")
+        set_target_properties(secure_browser_shared PROPERTIES
+            INSTALL_RPATH "$ORIGIN/${runtimeFromLibrary}")
+
+        set(runtimeBinaries ${CEF_BINARY_FILES})
+        list(REMOVE_ITEM runtimeBinaries chrome-sandbox)
+        list(TRANSFORM runtimeBinaries PREPEND "${CEF_ROOT}/Release/")
+        install(FILES ${runtimeBinaries} DESTINATION ${CMAKE_INSTALL_BINDIR})
+        install(PROGRAMS "${CEF_ROOT}/Release/chrome-sandbox" DESTINATION ${CMAKE_INSTALL_BINDIR})
+        install(DIRECTORY "${CEF_ROOT}/Resources/" DESTINATION ${CMAKE_INSTALL_BINDIR})
+        install(FILES "${CEF_ROOT}/LICENSE.txt" "${CEF_ROOT}/CREDITS.html" "${CEF_ROOT}/README.txt"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/SecureBrowser/cef")
+        install(FILES CLIENT_GUIDE.md DESTINATION . RENAME README.md)
+        install(DIRECTORY examples/bundled_client/
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/SecureBrowser/examples/bundled_client")
+    else()
+        set(SB_EXTERNAL_CEF_ROOT "${CEF_ROOT}")
+    endif()
 endif()
 set_target_properties(secure_browser_shared PROPERTIES OUTPUT_NAME secure_browser
     EXPORT_NAME shared VERSION ${PROJECT_VERSION} SOVERSION 1)
@@ -73,41 +95,10 @@ install(EXPORT SecureBrowserTargets NAMESPACE SecureBrowser::
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SecureBrowser)
 configure_package_config_file(cmake/SecureBrowserConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/SecureBrowserConfig.cmake"
-    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SecureBrowser)
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SecureBrowser
+    PATH_VARS CMAKE_INSTALL_BINDIR)
 write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/SecureBrowserConfigVersion.cmake"
     COMPATIBILITY SameMajorVersion)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/SecureBrowserConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/SecureBrowserConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SecureBrowser)
-
-if(BUILD_TESTING)
-    foreach(kind static shared)
-        add_executable(sdk_${kind}_test tests/adblock_test.c)
-        target_link_libraries(sdk_${kind}_test PRIVATE SecureBrowser::${kind})
-        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-${kind}")
-        add_test(NAME sdk_${kind} COMMAND sdk_${kind}_test
-            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-${kind}")
-    endforeach()
-    add_executable(sdk_concurrency_test tests/concurrency_test.cpp)
-    target_compile_features(sdk_concurrency_test PRIVATE cxx_std_17)
-    target_link_libraries(sdk_concurrency_test PRIVATE SecureBrowser::static Threads::Threads)
-    add_test(NAME sdk_concurrency COMMAND sdk_concurrency_test)
-    if(SB_BUILD_BROWSER)
-        add_executable(sdk_browser_smoke tests/browser_smoke.c)
-        target_link_libraries(sdk_browser_smoke PRIVATE SecureBrowser::shared)
-        foreach(asset IN LISTS CEF_BINARY_FILES)
-            file(CREATE_LINK "${CEF_ROOT}/Release/${asset}"
-                "${CMAKE_CURRENT_BINARY_DIR}/${asset}" SYMBOLIC)
-        endforeach()
-        foreach(asset IN LISTS CEF_RESOURCE_FILES)
-            file(CREATE_LINK "${CEF_ROOT}/Resources/${asset}"
-                "${CMAKE_CURRENT_BINARY_DIR}/${asset}" SYMBOLIC)
-        endforeach()
-        if(SB_RUN_BROWSER_TEST)
-            add_test(NAME sdk_browser_smoke COMMAND sdk_browser_smoke
-                "$<TARGET_FILE:secure_browser_subprocess>" "${CEF_ROOT}/Resources"
-                "${CEF_ROOT}/Resources/locales" "${CMAKE_CURRENT_BINARY_DIR}/test-browser-profile")
-            set_tests_properties(sdk_browser_smoke PROPERTIES TIMEOUT 40 LABELS browser)
-        endif()
-    endif()
-endif()

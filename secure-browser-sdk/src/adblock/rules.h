@@ -5,6 +5,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -21,7 +22,7 @@ struct RuleSet {
 
 sb_status_t parseRuleFile(const char* path, uint64_t* lineError,
                          std::shared_ptr<const RuleSet>& rules);
-sb_decision_t matchRequest(const RuleSet& rules, const sb_request_t& request);
+sb_decision_t matchRequest(const RuleSet& rules, std::string_view targetUrl);
 
 class RuleStore {
 public:

@@ -16,7 +16,7 @@ typedef enum {
 typedef struct {
     const char* url;
     const char* source_url;  /* Optional initiator. Reserved for contextual rules. */
-    sb_resource_type_t resource_type;
+    sb_resource_type_t resource_type;  /* Reserved for contextual rules. */
 } sb_request_t;
 
 typedef struct { uint64_t blocked; uint64_t allowed; } sb_adblock_stats_t;

@@ -1,0 +1,3 @@
+# Reserved domain for demonstrating the blocked-page response.
+block-domain ads.example.test
+block-domain vnexpress.net

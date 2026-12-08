@@ -11,17 +11,14 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Secure Browser</string>
+   <string>Secure Browser SDK Client</string>
   </property>
   <widget class="QWidget" name="centralWidget">
    <layout class="QVBoxLayout" name="mainLayout" stretch="0,1">
     <item>
-     <widget class="QWidget" name="navigationBar">
-      <property name="minimumSize">
-       <size>
-        <width>0</width>
-        <height>44</height>
-       </size>
+     <widget class="QFrame" name="navigationBar">
+      <property name="enabled">
+       <bool>false</bool>
       </property>
       <layout class="QHBoxLayout" name="navigationLayout">
        <property name="leftMargin">
@@ -38,9 +35,6 @@
        </property>
        <item>
         <widget class="QPushButton" name="backButton">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
          <property name="text">
           <string>Back</string>
          </property>
@@ -48,9 +42,6 @@
        </item>
        <item>
         <widget class="QPushButton" name="forwardButton">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
          <property name="text">
           <string>Forward</string>
          </property>
@@ -58,9 +49,6 @@
        </item>
        <item>
         <widget class="QPushButton" name="reloadButton">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
          <property name="text">
           <string>Reload</string>
          </property>
@@ -69,15 +57,12 @@
        <item>
         <widget class="QLineEdit" name="addressEdit">
          <property name="placeholderText">
-          <string>Open a URL</string>
+          <string>Enter an address</string>
          </property>
         </widget>
        </item>
        <item>
         <widget class="QPushButton" name="adblockButton">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
          <property name="text">
           <string>AdBlock on</string>
          </property>
@@ -93,7 +78,7 @@
      </widget>
     </item>
     <item>
-     <widget class="QWidget" name="browserView"/>
+     <widget class="QWidget" name="browserView" native="true"/>
     </item>
    </layout>
   </widget>

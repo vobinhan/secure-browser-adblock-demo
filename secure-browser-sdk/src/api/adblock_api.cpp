@@ -24,7 +24,7 @@ sb_status_t sb_adblock_check_request(sb_sdk_t* sdk, const sb_request_t* request,
         return SB_ERROR_ARGUMENT;
     }
     try {
-        *decision = sdk->m_security.getAdBlock().checkRequest(*request);
+        *decision = sdk->m_security.getAdBlock().checkRequest(request->url);
         return SB_OK;
     } catch (...) {
         return SB_ERROR_INTERNAL;
