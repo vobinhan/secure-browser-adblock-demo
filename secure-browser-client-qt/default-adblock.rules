@@ -1,0 +1,11 @@
+# Ad delivery hosts observed on the VnExpress homepage.
+# Keep the publisher domain and its article/image CDNs available.
+block-domain s.eclick.vn
+block-domain g.eclick.vn
+block-domain static.eclick.vn
+block-domain t.eclick.vn
+block-domain adp.vnecdn.net
+block-domain la2.vnecdn.net
+block-domain securepubads.g.doubleclick.net
+block-domain googlesyndication.com
+block-domain ads.pubmatic.com

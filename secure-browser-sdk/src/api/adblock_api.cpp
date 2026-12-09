@@ -15,6 +15,10 @@ sb_status_t sb_adblock_load_rules(sb_sdk_t* sdk, const char* path, uint64_t* lin
     }
 }
 
+sb_status_t sb_adblock_load_custom_rules(sb_sdk_t* sdk, const char* path, uint64_t* lineError) {
+    return sb_adblock_load_rules(sdk, path, lineError);
+}
+
 sb_status_t sb_adblock_check_request(sb_sdk_t* sdk, const sb_request_t* request, sb_decision_t* decision) {
     if (!decision) {
         return SB_ERROR_ARGUMENT;

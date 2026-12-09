@@ -7,8 +7,8 @@ Gói browser này dành cho **Linux x86_64** và mang theo CEF **158.0.6** (Chro
 Giải nén archive rồi đặt `SDK_ROOT` thành đường dẫn tuyệt đối tới thư mục vừa giải nén. Các lệnh sau chạy trên Linux có phiên desktop.
 
 ```bash
-tar -xzf secure-browser-sdk-browser-1.0.0-linux-x86_64.tar.gz
-SDK_ROOT="$PWD/secure-browser-sdk-browser-1.0.0-linux-x86_64"
+tar -xzf secure-browser-sdk-browser-1.1.0-linux-x86_64.tar.gz
+SDK_ROOT="$PWD/secure-browser-sdk-browser-1.1.0-linux-x86_64"
 EXAMPLE_DIR="$SDK_ROOT/share/SecureBrowser/examples/bundled_client"
 
 cmake -S "$EXAMPLE_DIR" -B build/client \
@@ -34,7 +34,7 @@ Dùng `SecureBrowser::static` nếu ứng dụng chọn thư viện SDK tĩnh. C
 
 ## Gọi C API
 
-1. Gọi `sb_sdk_create(NULL, &sdk)` để tạo instance với AdBlock bật. Gọi `sb_adblock_load_rules(sdk, path, &line_error)` để nạp bộ rule. File rule lỗi trả mã lỗi và số dòng nếu có.
+1. Gọi `sb_sdk_create(NULL, &sdk)` để tạo instance với AdBlock bật. Chọn `sb_adblock_load_rules()` cho bộ mặc định hoặc `sb_adblock_load_custom_rules()` cho bộ custom. SDK có một bộ rule đang hoạt động. Hàm nạp thành công thay toàn bộ bộ đó. File rule lỗi trả mã lỗi và số dòng nếu có, đồng thời giữ bộ đang dùng.
 2. Điền `sb_runtime_config_t` với đường dẫn tuyệt đối tới `secure_browser_subprocess`, thư mục runtime `bin/`, thư mục `bin/locales/` và thư mục profile có quyền ghi. File CMake của ví dụ lấy đường dẫn helper từ `SecureBrowser::subprocess` và thư mục runtime từ `SecureBrowser_RUNTIME_DIR`.
 3. Sao chép giá trị dòng lệnh cần dùng sau khi khởi tạo, như URL ban đầu. Khởi tạo CEF trên main thread và gọi `sb_runtime_poll()` định kỳ trong event loop của host. Khi runtime báo sẵn sàng, gọi hàm tạo browser tương ứng.
 

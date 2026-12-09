@@ -54,7 +54,11 @@ MainWindow::MainWindow(sb_sdk_t *sdk, const QUrl &initialUrl)
             m_ui->statusBar->showMessage(tr("Could not change AdBlock."), 4000);
             return;
         }
-        m_ui->adblockButton->setText(isEnabled ? tr("AdBlock on") : tr("AdBlock off"));
+        if (isEnabled) {
+            m_ui->adblockButton->setText(tr("AdBlock on"));
+        } else {
+            m_ui->adblockButton->setText(tr("AdBlock off"));
+        }
         sb_browser_reload(m_sdk, m_browser);
     });
 

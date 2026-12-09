@@ -22,7 +22,7 @@ cmake -S secure-browser-sdk -B build/sdk-bundle -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DSB_BUNDLE_CEF=ON
 cmake --build build/sdk-bundle
 
-bundle=secure-browser-sdk-browser-1.0.0-linux-x86_64
+bundle=secure-browser-sdk-browser-1.1.0-linux-x86_64
 cmake --install build/sdk-bundle --prefix "$PWD/stage/$bundle"
 tar -C stage -czf "stage/$bundle.tar.gz" "$bundle"
 ```
@@ -41,7 +41,7 @@ cmake --build build/sdk-core
 
 ## Tích hợp browser C API
 
-1. Tạo `sb_sdk_t` bằng `sb_sdk_create()`. Nạp rule bằng `sb_adblock_load_rules()`. C API policy cũng dùng được độc lập trước lúc chạy CEF.
+1. Tạo `sb_sdk_t` bằng `sb_sdk_create()`. Chọn `sb_adblock_load_rules()` cho bộ mặc định hoặc `sb_adblock_load_custom_rules()` cho bộ custom. Mỗi lần nạp thành công thay toàn bộ rule đang dùng. C API policy dùng được trước lúc chạy CEF.
 2. Đặt `secure_browser_subprocess` và các binary từ `CEF_ROOT/Release/` trong thư mục runtime của host. Đặt tài nguyên CEF gồm `icudtl.dat`, `.pak` và `locales/` cạnh executable theo bố cục CEF. Cấu hình sandbox theo nền tảng và giữ quyền hợp lệ của `chrome-sandbox` nếu máy dùng helper này.
 3. Trên main thread, chọn `sb_runtime_initialize_windowed()` cho cửa sổ riêng hoặc `sb_runtime_initialize()` cho OSR. Truyền `argc`, `argv` và đường dẫn tuyệt đối tới helper executable, resources, locales và thư mục profile có quyền ghi. Một tiến trình khởi tạo CEF một lần.
 4. Gọi `sb_runtime_poll()` định kỳ. Khi `is_ready` bằng 1, dùng `sb_browser_create_window()` với URL và kích thước ban đầu cho cửa sổ riêng. Với OSR, dùng `sb_browser_create()` với URL, viewport và callback `on_frame`.

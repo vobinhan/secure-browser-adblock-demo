@@ -1,3 +1,26 @@
-# Reserved domain for demonstrating the blocked-page response.
+# Reserved domain for the built-in blocked-page demo.
 block-domain ads.example.test
-block-domain vnexpress.net
+
+# Google Ads, AdSense and Ad Manager.
+block-domain doubleclick.net
+block-domain googleadservices.com
+block-domain googlesyndication.com
+block-domain googletagservices.com
+
+# Amazon Publisher Services.
+block-domain amazon-adsystem.com
+
+# Microsoft Monetize and The Trade Desk.
+block-domain adnxs.com
+block-domain adnxs.net
+block-domain adnxs-simple.com
+block-domain trinity.ads.microsoft.com
+block-domain adsrvr.org
+
+# PubMatic and recommendation widgets.
+block-domain ads.pubmatic.com
+block-domain gads.pubmatic.com
+block-domain trc.taboola.com
+block-domain cdn.taboola.com
+block-domain widgets.outbrain.com
+block-domain odb.outbrain.com

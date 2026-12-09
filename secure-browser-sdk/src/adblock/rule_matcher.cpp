@@ -2,10 +2,12 @@
 #include "url.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace sb::adblock {
 namespace {
 bool hasMatchingDomain(const RuleSet::Keys& rules, const std::string& host) {
+    if (rules.empty()) return false;
     if (rules.count(host) != 0) {
         return true;
     }
@@ -31,10 +33,13 @@ sb_decision_t matchRequest(const RuleSet& rules, std::string_view targetUrl) {
     if (hasMatchingDomain(rules.m_blockedDomains, url->m_host)) {
         return SB_DECISION_BLOCK;
     }
-    const bool isPrefixBlocked = std::any_of(rules.m_blockedUrlPrefixes.begin(),
-        rules.m_blockedUrlPrefixes.end(), [&url](const std::string& prefix) {
-            return url->m_key.compare(0, prefix.size(), prefix) == 0;
-        });
-    return isPrefixBlocked ? SB_DECISION_BLOCK : SB_DECISION_ALLOW;
+    const auto& prefixes = rules.m_blockedUrlPrefixes;
+    const auto next = std::upper_bound(prefixes.begin(), prefixes.end(), url->m_key);
+    if (next != prefixes.begin()) {
+        // With covered prefixes removed, only the closest preceding key can match.
+        const auto& prefix = *std::prev(next);
+        if (url->m_key.compare(0, prefix.size(), prefix) == 0) return SB_DECISION_BLOCK;
+    }
+    return SB_DECISION_ALLOW;
 }
 }

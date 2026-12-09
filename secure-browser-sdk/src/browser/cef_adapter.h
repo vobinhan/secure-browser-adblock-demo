@@ -14,8 +14,12 @@ public:
     CefAdapter(SecurityManager& security, const sb_browser_config_t& config);
 
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
+    // Only OSR clients supply a frame callback.
     CefRefPtr<CefRenderHandler> GetRenderHandler() override {
-        return m_onFrame ? this : nullptr;
+        if (m_onFrame) {
+            return this;
+        }
+        return nullptr;
     }
     CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
 
@@ -49,10 +53,11 @@ private:
     const sb_on_frame_fn m_onFrame;
     void* const m_userData;
     CefRefPtr<CefBrowser> m_browser;
-    CefRect m_popupRect;
+    CefPoint m_popupOrigin;
     bool m_isClosing = false;
     bool m_isClosed = false;
     IMPLEMENT_REFCOUNTING(CefAdapter);
 };
 
 }
+gì

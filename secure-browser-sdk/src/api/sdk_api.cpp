@@ -24,4 +24,4 @@ void sb_sdk_destroy(sb_sdk_t* sdk) {
 #endif
     delete sdk;
 }
-const char* sb_sdk_version(void) { return "1.0.0"; }
+const char* sb_sdk_version(void) { return SB_SDK_VERSION; }

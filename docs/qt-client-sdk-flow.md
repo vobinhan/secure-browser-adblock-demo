@@ -13,7 +13,7 @@ flowchart TD
     Display -->|Có| Qt["Nếu QT_QPA_PLATFORM chưa đặt, chọn xcb<br/>Tạo QApplication"]
     Qt --> Platform{"Qt đang dùng xcb?"}
     Platform -->|Không| ExitPlatform(["return 1 · Sai Qt platform"])
-    Platform -->|Có| Args["Đọc --url và --rules<br/>Dùng about:blank nếu thiếu --url"]
+    Platform -->|Có| Args["Đọc tham số dòng lệnh<br/>Dùng about:blank nếu thiếu --url"]
     Args --> Url{"initialUrl hợp lệ?"}
     Url -->|Không| ExitUrl(["return 2 · URL không hợp lệ"])
     Url -->|Có| CreateSdk["sb_sdk_create(nullptr, &handle)"]
@@ -21,7 +21,7 @@ flowchart TD
     SdkReady -->|Không| ExitSdk(["return 1 · Tạo SDK thất bại"])
     SdkReady -->|Có| OwnSdk["unique_ptr sdk nhận quyền sở hữu handle"]
 
-    OwnSdk --> LoadRules["sb_adblock_load_rules()<br/>Dùng --rules hoặc adblock.rules cạnh executable"]
+    OwnSdk --> LoadRules["sb_adblock_load_rules()<br/>Dùng easylist.rules hoặc file truyền qua --rules"]
     LoadRules --> RulesReady{"Trả SB_OK?"}
     RulesReady -->|Không| RuleError["return 2 · Ghi lỗi nạp rule"]
     RulesReady -->|Có| Profile{"Tạo QTemporaryDir thành công?"}
@@ -56,12 +56,12 @@ sequenceDiagram
     Main->>Main: Kiểm tra DISPLAY và chọn nền tảng Qt
     Main->>Qt: Tạo QApplication(argc, argv)
     Main->>Qt: Kiểm tra platformName() là xcb
-    Main->>Main: Dùng QCommandLineParser để đọc --url và --rules
+    Main->>Main: Dùng QCommandLineParser để đọc tùy chọn URL và rule
     Main->>SDK: sb_sdk_create(nullptr, &handle)
     SDK-->>Main: SB_OK và ghi địa chỉ SDK vào handle
     Main->>Owner: Nhận handle và deleter sb_sdk_destroy
-    Main->>SDK: sb_adblock_load_rules(sdk.get(), path, &errorLine)
-    SDK-->>Main: Mã kết quả và số dòng lỗi nếu có
+    Main->>SDK: sb_adblock_load_rules(sdk, path, &errorLine)
+    SDK-->>Main: Kết quả nạp bộ mặc định
     break Nạp rule thất bại
         Main->>Owner: Rời phạm vi của main()
         Owner->>SDK: sb_sdk_destroy(handle)
@@ -105,11 +105,11 @@ Hai tham số đầu ra dùng cho hai handle khác nhau. `&handle` nhận SDK tr
 | 2 | `QCommandLineParser`, `MainWindow::parseAddress()` | Đọc `--url` và `--rules`. URL nhập vào phải hợp lệ là HTTP hoặc HTTPS. Khi bỏ qua `--url`, client dùng `about:blank`. |
 | 3 | `sb_sdk_create(nullptr, &handle)` | SDK cấp phát một `sb_sdk` và ghi địa chỉ vào `handle`. Tham số config `nullptr` chọn mặc định **AdBlock bật**. |
 | 4 | `std::unique_ptr` với `sb_sdk_destroy` | `sdk` nhận quyền sở hữu handle. `sdk.get()` trả con trỏ để truyền vào C API hoặc cho `MainWindow` mượn. |
-| 5 | `sb_adblock_load_rules()` | Đọc rule từ `--rules` hoặc `adblock.rules` cạnh executable. Nếu nạp lỗi, client in mã lỗi và số dòng nếu có, rồi trả mã thoát `2` trước bước khởi tạo CEF. |
+| 5 | `sb_adblock_load_rules()` | Nạp `easylist.rules` cạnh executable hoặc file truyền qua `--rules`. Nếu nạp lỗi, client báo tên file và thoát với mã `2` trước bước khởi tạo CEF. |
 | 6 | `QTemporaryDir`, `sb_runtime_config_t`, `sb_runtime_initialize_x11()` | Tạo thư mục profile tạm và truyền đường dẫn subprocess, thư mục CEF, thư mục `locales/` và profile cho SDK. CMake lấy hai đường dẫn runtime và subprocess từ package. |
 | 7 | `MainWindow window(sdk.get(), initialUrl)`, `window.show()`, `app.exec()` | Tạo form và chạy event loop Qt. Timer của `MainWindow` tiếp tục xử lý message loop CEF và tạo browser khi runtime sẵn sàng. |
 
-[Khởi động và đọc tham số](../secure-browser-client-qt/ui/main.cpp#L12) · [Tạo SDK và nạp rule](../secure-browser-client-qt/ui/main.cpp#L45) · [Cấu hình runtime và event loop](../secure-browser-client-qt/ui/main.cpp#L62)
+[Khởi động và đọc tham số](../secure-browser-client-qt/ui/main.cpp#L12) · [Tạo SDK](../secure-browser-client-qt/ui/main.cpp#L45) · [Nạp mặc định](../secure-browser-client-qt/ui/main.cpp#L52) · [Cấu hình runtime và event loop](../secure-browser-client-qt/ui/main.cpp#L62)
 
 ```cpp
 sb_sdk_t *handle = nullptr;
@@ -128,9 +128,9 @@ const std::unique_ptr<sb_sdk_t, decltype(&sb_sdk_destroy)> sdk(handle, sb_sdk_de
 
 `sb_sdk_create()` xây dựng `sb_sdk`, rồi constructor của `sb_sdk` xây dựng `SecurityManager`. Constructor của manager xây dựng `AdBlockEngine` theo giá trị cấu hình. Engine bắt đầu với bộ rule rỗng và bộ đếm bằng `0`. AdBlock có trạng thái ngay khi SDK được tạo, trước khi CEF khởi động. [SDK instance](../secure-browser-sdk/src/sdk_instance.h#L11) · [SecurityManager](../secure-browser-sdk/src/security/security_manager.h#L7) · [AdBlockEngine](../secure-browser-sdk/src/adblock/engine.h#L9)
 
-Luồng nạp là `sb_adblock_load_rules() → getAdBlock().loadRules() → parseRuleFile() → RuleStore::publishSnapshot()`. Parser đọc và kiểm tra toàn bộ file thành `RuleSet` mới. Engine chỉ công bố bộ rule sau khi parse thành công. Request đang xử lý giữ một `shared_ptr<const RuleSet>` đến khi đánh giá xong. Khi nạp lại gặp lỗi, SDK giữ bộ rule đang dùng. Client hiện tại gọi hàm nạp một lần lúc khởi động. [C API nạp rule](../secure-browser-sdk/src/api/adblock_api.cpp#L4) · [Parser](../secure-browser-sdk/src/adblock/rule_parser.cpp#L54) · [RuleStore](../secure-browser-sdk/src/adblock/rules.h#L27)
+Hai C API nạp rule chuyển sang `AdBlockEngine::loadRules(path, lineError)`. Parser đọc và kiểm tra file rồi `RuleStore::publishSnapshot()` thay bộ đang hoạt động. Mỗi request giữ một `shared_ptr<const RuleSet>` để đánh giá trên snapshot tại thời điểm bắt đầu. Khi file lỗi, SDK giữ snapshot cũ và báo mã lỗi cùng số dòng nếu có. [C API nạp rule](../secure-browser-sdk/src/api/adblock_api.cpp) · [Parser](../secure-browser-sdk/src/adblock/rule_parser.cpp#L69) · [RuleStore](../secure-browser-sdk/src/adblock/rules.h)
 
-Rule mặc định hiện có `block-domain ads.example.test` và `block-domain vnexpress.net`. Hai rule này áp dụng cho cả domain và subdomain tương ứng. Vì vậy `block-domain vnexpress.net` có thể chặn luôn trang chính. [Bộ rule của client](../secure-browser-client-qt/adblock.rules) · [Hàm so khớp domain](../secure-browser-sdk/src/adblock/rule_matcher.cpp#L8)
+Qt client dùng tập domain đã nhập từ EasyList. Khi mở một trang tin, SDK xét riêng URL trang chính và URL của từng tài nguyên. `block-domain` áp dụng cho hostname khớp và các subdomain của nó. File `adblock.rules` còn là file mẫu để thử rule custom. [Cách nạp EasyList](../secure-browser-client-qt/README.md) · [Rule mẫu](../secure-browser-client-qt/adblock.rules) · [Hàm so khớp domain](../secure-browser-sdk/src/adblock/rule_matcher.cpp#L9)
 
 ### Từ callback CEF đến quyết định chặn
 
@@ -170,7 +170,7 @@ sequenceDiagram
 
 Trong `OnBeforeResourceLoad()`, handler chuyển URL đích trực tiếp cho engine qua `SecurityManager`. Public C API `sb_adblock_check_request()` là entry point để ứng dụng khác gọi cùng engine, chẳng hạn khi kiểm thử một URL bằng C. Luồng request của browser chạy bên trong SDK sau khi client đã yêu cầu tạo browser. [CEF callback và quyết định](../secure-browser-sdk/src/browser/cef_adapter.cpp#L19) · [Getter tạo handler](../secure-browser-sdk/src/browser/cef_adapter.cpp#L116) · [C API kiểm tra URL](../secure-browser-sdk/src/api/adblock_api.cpp#L18)
 
-Khi bật, `matchRequest()` phân tích URL rồi xét theo thứ tự **cho phép URL chính xác → cho phép domain → chặn domain → chặn tiền tố URL → cho phép mặc định**. URL matcher không phân tích được cũng được cho phép. Khi tắt, engine bỏ qua matcher, trả `ALLOW` và vẫn tăng `allowed`. Bộ đếm ghi số lần engine đánh giá, gồm cả các lần gọi trực tiếp qua C API. Nếu tạo handler hoặc đánh giá request lỗi trước khi xác định `BLOCK`, CEF đi theo luồng tải bình thường. Nếu đã xác định `BLOCK` nhưng tạo trang thông báo thất bại, handler hủy request. [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp#L24) · [Engine và bộ đếm](../secure-browser-sdk/src/adblock/engine.cpp#L13) · [Xử lý lỗi trong adapter](../secure-browser-sdk/src/browser/cef_adapter.cpp#L23)
+Khi bật, `matchRequest()` phân tích URL một lần rồi xét bộ đang hoạt động theo thứ tự **cho phép URL chính xác → cho phép domain → chặn domain → chặn tiền tố URL**. Với URL không khớp rule, URL không hợp lệ hoặc AdBlock đang tắt, engine trả `ALLOW`. Bộ đếm ghi số lần engine đánh giá, gồm cả các lần gọi trực tiếp qua C API. Nếu tạo handler hoặc đánh giá request lỗi trước khi xác định `BLOCK`, CEF đi theo luồng tải bình thường. Nếu đã xác định `BLOCK` nhưng tạo trang thông báo thất bại, handler hủy request. [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp) · [Engine và bộ đếm](../secure-browser-sdk/src/adblock/engine.cpp#L13) · [Xử lý lỗi trong adapter](../secure-browser-sdk/src/browser/cef_adapter.cpp#L23)
 
 ### Sequence diagram khi bật AdBlock (ON)
 
@@ -296,7 +296,7 @@ sb_sdk
 - **Facade ở public C API**. Ứng dụng gọi các hàm `sb_*` qua opaque handle. C API chuyển tiếp sang manager, engine hoặc browser tương ứng. `SecurityManager` hiện là object nội bộ và chỉ có getter AdBlock. Callback `OnBeforePopup()` trả `true` để giữ mô hình một browser view, chưa có engine Popup Blocker trong manager.
 - **Immutable snapshot** là kỹ thuật quản lý rule đang được dùng. `RuleStore` trao đổi con trỏ snapshot bằng `atomic_load` và `atomic_store`. Matcher là hàm `matchRequest()`. Mã hiện tại có một implementation so khớp cố định.
 
-[SecurityManager](../secure-browser-sdk/src/security/security_manager.h) · [SDK instance](../secure-browser-sdk/src/sdk_instance.h) · [CefAdapter](../secure-browser-sdk/src/browser/cef_adapter.h#L9) · [Callback popup](../secure-browser-sdk/src/browser/cef_adapter.cpp#L74) · [RuleStore](../secure-browser-sdk/src/adblock/rules.h#L27)
+[SecurityManager](../secure-browser-sdk/src/security/security_manager.h) · [SDK instance](../secure-browser-sdk/src/sdk_instance.h) · [CefAdapter](../secure-browser-sdk/src/browser/cef_adapter.h#L9) · [Callback popup](../secure-browser-sdk/src/browser/cef_adapter.cpp#L74) · [RuleStore](../secure-browser-sdk/src/adblock/rules.h)
 
 ## 4. CEF bắt đầu và kết thúc một vòng đời như thế nào?
 
@@ -365,18 +365,18 @@ target_compile_definitions(secure_browser_shared PRIVATE SB_SHARED SB_EXPORTS IN
 | Cấu hình | Tác dụng |
 | --- | --- |
 | `set(SDK_SOURCES ...)` và `list(APPEND SDK_SOURCES ...)` | Luôn biên dịch `sdk_api.cpp`, `adblock_api.cpp` và module AdBlock. Khi `SB_BUILD_BROWSER=ON`, thêm `browser_api.cpp`, runtime, manager và adapter. |
-| `add_library(... STATIC/SHARED ...)` | Build cả hai target từ cùng nguồn. Tên file trên Linux là `libsecure_browser_static.a` và `libsecure_browser.so`. Shared lib có version `1.0.0` và `SOVERSION 1`. |
+| `add_library(... STATIC/SHARED ...)` | Build cả hai target từ cùng nguồn. Tên file trên Linux là `libsecure_browser_static.a` và `libsecure_browser.so`. Shared lib có version `1.1.0` và `SOVERSION 1`. |
 | `target_include_directories(... PUBLIC ...)` | Đưa `include/` vào include path khi build source. Package đã cài chuyển đường dẫn sang thư mục include của prefix. |
 | `CXX_VISIBILITY_PRESET hidden` và `target_compile_definitions(... SB_SHARED SB_EXPORTS ...)` | Mặc định ẩn các symbol triển khai C++. Shared target bật macro để `SB_API` đánh dấu các API cần export. |
 | `SB_BUILD_BROWSER`, `SB_WITH_CEF`, `SB_BUNDLE_CEF` | `SB_BUILD_BROWSER` chọn có biên dịch browser hay không. Khi bật, CMake định nghĩa `SB_WITH_CEF` cho SDK và link CEF, wrapper, X11. `SB_BUNDLE_CEF=ON` cài thêm libcef, subprocess và tài nguyên vào package. Shared lib cài kèm trỏ tới runtime qua RPATH tương đối với `$ORIGIN`. |
 | `install(TARGETS ... EXPORT ...)`, `install(DIRECTORY include/ ...)`, `install(EXPORT ...)` | Cài hai thư viện, header và file mô tả imported targets. `browser.h` được cài khi build có browser. Package đưa ra `SecureBrowser::static`, `SecureBrowser::shared` và `SecureBrowser::subprocess` với bản browser. |
-| `configure_package_config_file()` và `write_basic_package_version_file()` | Tạo `SecureBrowserConfig.cmake` và file version cho `find_package(SecureBrowser 1 CONFIG REQUIRED)`. Package kèm CEF thiết lập `SecureBrowser_RUNTIME_DIR` và tìm `libcef.so` từ thư mục cài tương ứng. |
+| `configure_package_config_file()` và `write_basic_package_version_file()` | Tạo `SecureBrowserConfig.cmake` và file version cho `find_package(SecureBrowser 1.1 CONFIG REQUIRED)`. Package kèm CEF thiết lập `SecureBrowser_RUNTIME_DIR` và tìm `libcef.so` từ thư mục cài tương ứng. |
 
-[Khai báo source và library targets](../secure-browser-sdk/CMakeLists.txt#L12) · [Liên kết và bundle CEF](../secure-browser-sdk/CMakeLists.txt#L41) · [Cài SDK và xuất CMake package](../secure-browser-sdk/CMakeLists.txt#L82) · [CMake package config](../secure-browser-sdk/cmake/SecureBrowserConfig.cmake.in)
+[Khai báo source và library targets](../secure-browser-sdk/CMakeLists.txt#L28) · [Liên kết và bundle CEF](../secure-browser-sdk/CMakeLists.txt#L72) · [Cài SDK và xuất CMake package](../secure-browser-sdk/CMakeLists.txt#L148) · [CMake package config](../secure-browser-sdk/cmake/SecureBrowserConfig.cmake.in)
 
 ### Qt client sử dụng các target đã cài
 
-`secure-browser-client-qt/CMakeLists.txt` gọi `find_package(SecureBrowser 1 CONFIG REQUIRED)` và link `Qt6::Widgets SecureBrowser::shared`. Preset `desktop` trỏ `CMAKE_PREFIX_PATH` tới bản đã giải nén. `target_compile_definitions()` truyền `SB_CLIENT_SUBPROCESS` từ `SecureBrowser::subprocess` và `SB_CLIENT_RUNTIME_DIR` từ package vào `main.cpp`. `AUTOUIC ON` tạo `ui_mainwindow.h` từ form, còn `configure_file(... COPYONLY)` chép `adblock.rules` cạnh executable. [CMake client](../secure-browser-client-qt/CMakeLists.txt) · [Preset Qt Creator](../secure-browser-client-qt/CMakePresets.json)
+`secure-browser-client-qt/CMakeLists.txt` gọi `find_package(SecureBrowser 1.1 CONFIG REQUIRED)` và link `Qt6::Widgets SecureBrowser::shared`. Preset `desktop` trỏ `CMAKE_PREFIX_PATH` tới bản 1.1.0 đã cài. `target_compile_definitions()` truyền `SB_CLIENT_SUBPROCESS` và `SB_CLIENT_RUNTIME_DIR` từ package vào `main.cpp`. `AUTOUIC ON` tạo `ui_mainwindow.h` từ form. Target `easylist_rules` tạo file mặc định cạnh executable. [CMake client](../secure-browser-client-qt/CMakeLists.txt) · [Preset Qt Creator](../secure-browser-client-qt/CMakePresets.json)
 
 ## 6. Ai xử lý thanh điều hướng và thanh trạng thái?
 

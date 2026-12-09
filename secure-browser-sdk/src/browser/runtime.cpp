@@ -80,7 +80,10 @@ sb_status_t CefRuntime::initialize(int argc, char** argv, const sb_runtime_confi
 sb_status_t CefRuntime::getThreadStatus() const {
     if (!m_app) return SB_ERROR_STATE;
     if (m_thread != std::this_thread::get_id()) return SB_ERROR_THREAD;
-    return m_isPumping ? SB_ERROR_STATE : SB_OK;
+    if (m_isPumping) {
+        return SB_ERROR_STATE;
+    }
+    return SB_OK;
 }
 
 sb_status_t CefRuntime::poll(int& isReady) {

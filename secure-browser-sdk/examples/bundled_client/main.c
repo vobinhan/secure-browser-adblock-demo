@@ -96,6 +96,9 @@ cleanup:
     }
     sb_sdk_destroy(sdk);
     free(initial_url);
-    if (status != SB_OK) fprintf(stderr, "Could not %s (%d)\n", operation, (int)status);
-    return status == SB_OK ? 0 : 1;
+    if (status != SB_OK) {
+        fprintf(stderr, "Could not %s (%d)\n", operation, (int)status);
+        return 1;
+    }
+    return 0;
 }

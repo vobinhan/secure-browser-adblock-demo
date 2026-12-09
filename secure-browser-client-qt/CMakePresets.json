@@ -8,7 +8,7 @@
       "binaryDir": "${sourceDir}/build/desktop",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/../stage/secure-browser-sdk-browser-1.0.0-linux-x86_64"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../stage/secure-browser-sdk-browser-1.1.0-linux-x86_64"
       }
     }
   ],

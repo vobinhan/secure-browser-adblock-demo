@@ -41,7 +41,10 @@ public:
                 stream);
             return RV_CONTINUE;
         } catch (...) {
-            return isBlocked ? RV_CANCEL : RV_CONTINUE;
+            if (isBlocked) {
+                return RV_CANCEL;
+            }
+            return RV_CONTINUE;
         }
     }
 
@@ -91,21 +94,13 @@ bool CefAdapter::GetScreenInfo(CefRefPtr<CefBrowser>, CefScreenInfo& info) {
 }
 
 void CefAdapter::OnPopupSize(CefRefPtr<CefBrowser>, const CefRect& rect) {
-    m_popupRect = rect;
+    m_popupOrigin = CefPoint(rect.x, rect.y);
 }
 
 void CefAdapter::OnPopupShow(CefRefPtr<CefBrowser>, bool show) {
     if (!show) {
         emitFrame({nullptr, 0, 0, 0, m_viewport.device_scale, SB_FRAME_POPUP_HIDDEN, 0, 0});
     }
-}
-
-void CefAdapter::OnPaint(CefRefPtr<CefBrowser>, PaintElementType type, const RectList&,
-                         const void* buffer, int width, int height) {
-    const bool isPopup = type == PET_POPUP;
-    emitFrame({static_cast<const uint8_t*>(buffer), width, height, static_cast<size_t>(width) * 4,
-               m_viewport.device_scale, isPopup ? SB_FRAME_POPUP : SB_FRAME_VIEW,
-               isPopup ? m_popupRect.x : 0, isPopup ? m_popupRect.y : 0});
 }
 
 void CefAdapter::emitFrame(const sb_frame_t& frame) {
@@ -124,7 +119,10 @@ CefRefPtr<CefResourceRequestHandler> CefAdapter::GetResourceRequestHandler(
 }
 
 CefRefPtr<CefBrowser> CefAdapter::getActiveBrowser() const {
-    return m_isClosing ? nullptr : m_browser;
+    if (m_isClosing) {
+        return nullptr;
+    }
+    return m_browser;
 }
 
 void CefAdapter::setViewport(const sb_viewport_t& viewport) {

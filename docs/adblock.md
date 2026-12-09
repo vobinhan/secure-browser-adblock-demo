@@ -20,7 +20,7 @@ flowchart LR
 
 ## Nạp và thay bộ rule
 
-`sb_adblock_load_rules()` kiểm tra tham số và đặt số dòng lỗi ban đầu là `0`. Parser đọc file thành một `RuleSet` riêng. Engine công bố snapshot mới sau khi đọc và kiểm tra toàn bộ file. Request đã lấy snapshot cũ giữ được phiên bản đó đến khi đánh giá xong. File lỗi cú pháp trả `SB_ERROR_RULE` cùng số dòng. Lỗi I/O trả `SB_ERROR_IO`. Cả hai trường hợp tiếp tục dùng bộ rule hiện hành. [C API](../secure-browser-sdk/src/api/adblock_api.cpp) · [Parser](../secure-browser-sdk/src/adblock/rule_parser.cpp) · [RuleStore](../secure-browser-sdk/src/adblock/rules.h)
+Ứng dụng chọn `sb_adblock_load_rules()` hoặc `sb_adblock_load_custom_rules()`. Qt client hiện gọi hàm mặc định với `easylist.rules`. Hai hàm dùng cùng parser và báo số dòng lỗi theo file đã truyền. Mỗi SDK instance có một bộ rule đang hoạt động. Khi file hợp lệ, SDK thay bộ đang hoạt động bằng snapshot mới. Request đã lấy snapshot trước đó giữ phiên bản đó đến khi đánh giá xong. File lỗi cú pháp trả `SB_ERROR_RULE`, lỗi I/O trả `SB_ERROR_IO`. [C API](../secure-browser-sdk/src/api/adblock_api.cpp) · [Parser](../secure-browser-sdk/src/adblock/rule_parser.cpp) · [RuleStore](../secure-browser-sdk/src/adblock/rules.h)
 
 ```mermaid
 sequenceDiagram
@@ -30,7 +30,7 @@ sequenceDiagram
     participant Parser as Rule Parser
     participant Store as RuleStore
 
-    Host->>API: sb_adblock_load_rules(handle, path, lineError)
+    Host->>API: sb_adblock_load_rules() hoặc sb_adblock_load_custom_rules()
     API->>Engine: loadRules(path, lineError)
     Engine->>Parser: parseRuleFile(path, lineError, next)
     alt File hợp lệ
@@ -46,7 +46,7 @@ sequenceDiagram
 
 ## Đánh giá request
 
-`GetResourceRequestHandler()` tạo handler cho request. CEF gọi `OnBeforeResourceLoad()` trên luồng I/O. Handler chuyển URL đích vào engine. Matcher xét theo thứ tự **ngoại lệ URL → ngoại lệ domain → domain chặn → tiền tố URL chặn → cho phép mặc định**. Khi tắt AdBlock, engine cho phép request và tăng `allowed`. Khi bật, engine tăng đúng một bộ đếm theo quyết định. Handler đọc loại tài nguyên khi cần áp dụng quyết định chặn. [CEF Adapter](../secure-browser-sdk/src/browser/cef_adapter.cpp) · [Engine](../secure-browser-sdk/src/adblock/engine.cpp) · [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp)
+`GetResourceRequestHandler()` tạo handler cho request. CEF gọi `OnBeforeResourceLoad()` trên luồng I/O. Matcher kiểm tra bộ rule đang hoạt động theo thứ tự **ngoại lệ URL → ngoại lệ domain → domain chặn → tiền tố URL chặn**. Với URL không khớp rule hoặc khi tắt AdBlock, engine trả `ALLOW`. Engine tăng đúng một bộ đếm theo quyết định cuối cùng. [CEF Adapter](../secure-browser-sdk/src/browser/cef_adapter.cpp) · [Engine](../secure-browser-sdk/src/adblock/engine.cpp) · [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp)
 
 Host có thể gọi `sb_adblock_set_enabled()` rồi yêu cầu tải lại trang. Bộ đếm cộng dồn trong suốt vòng đời SDK. Sau khi tắt AdBlock, `Blocked` giữ số đã đếm trước đó. Khi bật, `Blocked` tăng với các request mới khớp rule. `Allowed` tăng cho thấy request đã được engine đánh giá và được phép tải. [C API](../secure-browser-sdk/src/api/adblock_api.cpp)
 
@@ -68,7 +68,7 @@ sequenceDiagram
     Handler->>Engine: checkRequest(url)
     alt AdBlock bật
         Engine->>Store: getSnapshot()
-        Store-->>Engine: shared_ptr tới bộ rule bất biến
+        Store-->>Engine: Snapshot của bộ rule đang hoạt động
         Engine->>Matcher: matchRequest(snapshot, url)
         Matcher-->>Engine: ALLOW hoặc BLOCK
     else AdBlock tắt
@@ -101,6 +101,8 @@ block-url-prefix https://cdn.example.test/assets/ads/
 Với bộ rule trên, `ads.example.test/banner.js` bị chặn, `trusted.ads.example.test/app.js` và URL chính xác `https://ads.example.test/essential.js` được phép. Rule domain xét hostname và subdomain theo ranh giới dấu chấm. Rule URL xét cả scheme, port, đường dẫn và query sau khi chuẩn hóa.
 
 `block-url-prefix` nhận URL HTTP hoặc HTTPS đầy đủ kết thúc bằng `/`. Rule được so với tiền tố của URL đã chuẩn hóa và áp dụng cho mọi query dưới thư mục đó. Ví dụ `https://cdn.example.test/assets/ads/banner.js?v=1` bị chặn, còn `https://cdn.example.test/assets/news/main.js` vẫn tải. `allow-url` và `allow-domain` có ưu tiên cao hơn.
+
+Khi nạp rule, parser sắp xếp tiền tố URL và gộp các mục trùng hoặc đã được tiền tố cha bao phủ. Matcher dùng tìm kiếm nhị phân để tìm một tiền tố ứng viên. Phần xử lý này giảm số lần so sánh trên luồng I/O khi trang gửi nhiều request và bộ rule có nhiều tiền tố URL. CEF tạo handler theo request, còn các lượt đánh giá trong SDK dùng chung snapshot bất biến và cộng bộ đếm atomic của instance. [Parser](../secure-browser-sdk/src/adblock/rule_parser.cpp) · [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp)
 
 ## Các quyết định thiết kế
 

@@ -3,5 +3,8 @@
 
 NO_STACK_PROTECTOR int main(int argc, char** argv) {
     const int exitCode = CefExecuteProcess(CefMainArgs(argc, argv), nullptr, nullptr);
-    return exitCode >= 0 ? exitCode : 1;
+    if (exitCode < 0) {
+        return 1;
+    }
+    return exitCode;
 }

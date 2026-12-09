@@ -1,6 +1,7 @@
 #include "rules.h"
 #include "url.h"
 
+#include <algorithm>
 #include <fstream>
 
 namespace sb::adblock {
@@ -30,7 +31,10 @@ bool addRule(RuleSet& rules, std::string_view line)
         if (isUrlPrefix && (value.empty() || value.back() != '/' || value.find('?') != value.npos)) {
             return false;
         }
-        auto url = value.find('#') == value.npos ? parseUrl(value, true) : std::nullopt;
+        if (value.find('#') != value.npos) {
+            return false;
+        }
+        auto url = parseUrl(value, true);
         if (!url) {
             return false;
         }
@@ -45,9 +49,26 @@ bool addRule(RuleSet& rules, std::string_view line)
     if (!host || (action != "block-domain" && action != "allow-domain")) {
         return false;
     }
-    auto& domains = action == "block-domain" ? rules.m_blockedDomains : rules.m_allowedDomains;
-    domains.insert(std::move(*host));
+    if (action == "block-domain") {
+        rules.m_blockedDomains.insert(std::move(*host));
+    } else {
+        rules.m_allowedDomains.insert(std::move(*host));
+    }
     return true;
+}
+
+void indexBlockedPrefixes(std::vector<std::string>& prefixes) {
+    std::sort(prefixes.begin(), prefixes.end());
+    auto keptEnd = prefixes.begin();
+    for (auto prefix = prefixes.begin(); prefix != prefixes.end(); ++prefix) {
+        if (keptEnd != prefixes.begin()) {
+            const auto& previous = *(keptEnd - 1);
+            if (prefix->compare(0, previous.size(), previous) == 0) continue;
+        }
+        if (keptEnd != prefix) *keptEnd = std::move(*prefix);
+        ++keptEnd;
+    }
+    prefixes.erase(keptEnd, prefixes.end());
 }
 }
 
@@ -75,6 +96,7 @@ sb_status_t parseRuleFile(const char* path, uint64_t* lineError,
     if (file.bad() || !file.eof()) {
         return SB_ERROR_IO;
     }
+    indexBlockedPrefixes(next->m_blockedUrlPrefixes);
     rules = std::move(next);
     return SB_OK;
 }

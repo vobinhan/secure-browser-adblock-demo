@@ -21,7 +21,10 @@ sb_status_t getBrowserStatus(sb_sdk_t* sdk, sb_browser_t* browser) {
     if (!sdk || !browser) return SB_ERROR_ARGUMENT;
     const auto status = sdk->m_runtime.getThreadStatus();
     if (status != SB_OK) return status;
-    return sdk->m_browsers.owns(browser) ? SB_OK : SB_ERROR_ARGUMENT;
+    if (!sdk->m_browsers.owns(browser)) {
+        return SB_ERROR_ARGUMENT;
+    }
+    return SB_OK;
 }
 
 sb_status_t initializeRuntime(sb_sdk_t* sdk, int argc, char** argv,

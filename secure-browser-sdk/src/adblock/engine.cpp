@@ -16,8 +16,11 @@ sb_decision_t AdBlockEngine::checkRequest(std::string_view targetUrl) {
         const auto rules = m_rules.getSnapshot();
         decision = matchRequest(*rules, targetUrl);
     }
-    auto& counter = decision == SB_DECISION_BLOCK ? m_blockedCount : m_allowedCount;
-    counter.fetch_add(1, std::memory_order_relaxed);
+    if (decision == SB_DECISION_BLOCK) {
+        m_blockedCount.fetch_add(1, std::memory_order_relaxed);
+    } else {
+        m_allowedCount.fetch_add(1, std::memory_order_relaxed);
+    }
     return decision;
 }
 

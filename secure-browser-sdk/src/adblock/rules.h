@@ -2,7 +2,6 @@
 
 #include "secure_browser/adblock.h"
 
-#include <atomic>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -17,6 +16,7 @@ struct RuleSet {
     Keys m_blockedDomains;
     Keys m_allowedDomains;
     Keys m_allowedUrls;
+    // Sorted, with duplicate and covered prefixes removed during parsing.
     std::vector<std::string> m_blockedUrlPrefixes;
 };
 

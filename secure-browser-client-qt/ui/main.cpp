@@ -29,14 +29,17 @@ int main(int argc, char **argv) {
     parser.addHelpOption();
     const QCommandLineOption urlOption(QStringLiteral("url"), QStringLiteral("Initial HTTP or HTTPS URL"),
                                        QStringLiteral("url"));
-    const QCommandLineOption rulesOption(QStringLiteral("rules"), QStringLiteral("AdBlock rules file"),
+    const QCommandLineOption rulesOption(QStringLiteral("rules"), QStringLiteral("Default AdBlock rules file"),
                                          QStringLiteral("path"));
     parser.addOptions({urlOption, rulesOption});
     parser.process(app);
 
-    const auto initialUrl = parser.isSet(urlOption)
-        ? MainWindow::parseAddress(parser.value(urlOption))
-        : QUrl(QStringLiteral("about:blank"));
+    QUrl initialUrl;
+    if (parser.isSet(urlOption)) {
+        initialUrl = MainWindow::parseAddress(parser.value(urlOption));
+    } else {
+        initialUrl = QUrl(QStringLiteral("about:blank"));
+    }
     if (initialUrl.isEmpty()) {
         qCritical("Enter a valid HTTP or HTTPS URL with --url.");
         return 2;
@@ -49,13 +52,17 @@ int main(int argc, char **argv) {
     }
     const std::unique_ptr<sb_sdk_t, decltype(&sb_sdk_destroy)> sdk(handle, sb_sdk_destroy);
 
-    const auto rulesPath = parser.isSet(rulesOption) ? parser.value(rulesOption)
-        : QApplication::applicationDirPath() + "/adblock.rules";
+    QString rulesPath;
+    if (parser.isSet(rulesOption)) {
+        rulesPath = parser.value(rulesOption);
+    } else {
+        rulesPath = QApplication::applicationDirPath() + "/easylist.rules";
+    }
     const auto rules = QFile::encodeName(rulesPath);
     uint64_t errorLine = 0;
     if (const auto status = sb_adblock_load_rules(sdk.get(), rules.constData(), &errorLine); status != SB_OK) {
-        qCritical("Could not load rules from %s (status %d, line %llu).", rules.constData(), status,
-                  static_cast<unsigned long long>(errorLine));
+        qCritical("Could not load default AdBlock rules from %s (status %d, line %llu).",
+                  rules.constData(), status, static_cast<unsigned long long>(errorLine));
         return 2;
     }
 

@@ -1,32 +1,48 @@
+# CMake chèn đoạn xác định prefix cài đặt và các hàm hỗ trợ của package.
 @PACKAGE_INIT@
+
+# Công bố các tùy chọn đã chọn lúc build để client kiểm tra khả năng của gói.
 set(SecureBrowser_WITH_BROWSER @SB_BUILD_BROWSER@)
 set(SecureBrowser_WITH_BUNDLED_CEF @SB_BUNDLE_CEF@)
 if(SecureBrowser_WITH_BUNDLED_CEF)
+    # Lấy và kiểm tra đường dẫn tới thư mục runtime trong package.
     set_and_check(SecureBrowser_RUNTIME_DIR "@PACKAGE_CMAKE_INSTALL_BINDIR@")
 endif()
 
+# Tìm dependency trước khi đọc các target đã export.
 include(CMakeFindDependencyMacro)
 find_dependency(Threads)
 if(SecureBrowser_WITH_BROWSER)
+    # Bản browser có liên kết với X11.
     find_dependency(X11)
 endif()
+
+# Khôi phục target CEF nếu bản SDK có browser và client chưa tạo target này.
 if(SecureBrowser_WITH_BROWSER AND NOT TARGET SecureBrowser::cef)
     if(SecureBrowser_WITH_BUNDLED_CEF)
+        # Package bundled để libcef.so cạnh helper trong thư mục runtime.
         set(_sb_cef_library "${SecureBrowser_RUNTIME_DIR}/libcef.so")
     elseif(CEF_ROOT)
+        # Cho phép client chỉ định đường dẫn CEF ngoài.
         set(_sb_cef_library "${CEF_ROOT}/Release/libcef.so")
     else()
+        # Dùng lại đường dẫn CEF ngoài đã lưu từ lúc build SDK.
         set(_sb_cef_library "@SB_EXTERNAL_CEF_ROOT@/Release/libcef.so")
     endif()
     if(NOT EXISTS "${_sb_cef_library}")
+        # Trả lý do tìm package thất bại và dừng trước khi import target.
         set(SecureBrowser_FOUND FALSE)
         set(SecureBrowser_NOT_FOUND_MESSAGE "Could not find CEF at ${_sb_cef_library}.")
         unset(_sb_cef_library)
         return()
     endif()
+
+    # Import libcef.so đã tìm được và dọn biến đường dẫn tạm.
     add_library(SecureBrowser::cef SHARED IMPORTED)
     set_target_properties(SecureBrowser::cef PROPERTIES
         IMPORTED_LOCATION "${_sb_cef_library}")
     unset(_sb_cef_library)
 endif()
+
+# Công bố các target đã được SDK cài, gồm static và shared.
 include("${CMAKE_CURRENT_LIST_DIR}/SecureBrowserTargets.cmake")

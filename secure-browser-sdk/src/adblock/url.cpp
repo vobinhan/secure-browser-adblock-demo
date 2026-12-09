@@ -107,7 +107,12 @@ std::optional<Url> parseUrl(std::string_view url, bool isKeyRequired) {
         return std::nullopt;
     }
 
-    unsigned port = scheme == "https" ? 443 : 80;
+    unsigned port;
+    if (scheme == "https") {
+        port = 443;
+    } else {
+        port = 80;
+    }
     const auto defaultPort = port;
     if (colon != authority.npos) {
         const auto number = authority.substr(colon + 1);
@@ -126,8 +131,11 @@ std::optional<Url> parseUrl(std::string_view url, bool isKeyRequired) {
 
     Url result{std::move(*host), {}};
     if (isKeyRequired) {
-        auto path = authorityEnd == url.npos ? std::string_view{} : url.substr(authorityEnd);
-        path = path.substr(0, path.find('#'));
+        std::string_view path;
+        if (authorityEnd != url.npos) {
+            path = url.substr(authorityEnd);
+            path = path.substr(0, path.find('#'));
+        }
         result.m_key = scheme + "://" + result.m_host;
         if (port != defaultPort) {
             result.m_key += ":" + std::to_string(port);

@@ -31,7 +31,10 @@ public:
     void OnWindowDestroyed(CefRefPtr<CefWindow>) override { m_view = nullptr; }
 
     bool CanClose(CefRefPtr<CefWindow>) override {
-        const auto browser = m_view ? m_view->GetBrowser() : nullptr;
+        if (!m_view) {
+            return true;
+        }
+        const auto browser = m_view->GetBrowser();
         return !browser || browser->GetHost()->TryCloseBrowser();
     }
 
