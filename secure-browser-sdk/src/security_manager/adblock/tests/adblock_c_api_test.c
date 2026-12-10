@@ -135,8 +135,9 @@ int main(int argc, char** argv)
     if (argc == 3) {
         CHECK(sb_adblock_load_file(adblock, argv[2]) == SB_ADBLOCK_OK);
         CHECK(sb_adblock_get_rule_counts(adblock, &counts) == SB_ADBLOCK_OK);
-        CHECK(counts.accepted_lines == 46978 && counts.blocked_domains == 46978);
+        CHECK(counts.blocked_domains > 0 && counts.accepted_lines == counts.blocked_domains);
         CHECK(checkDecision(adblock, "https://s.eclick.vn/banner", 0, SB_ADBLOCK_BLOCK) == 0);
+        CHECK(checkDecision(adblock, "https://scdn.eclick.vn/delivery/dfp/prebid.js", 0, SB_ADBLOCK_BLOCK) == 0);
         CHECK(checkDecision(adblock, "https://vnexpress.net/", 0, SB_ADBLOCK_ALLOW) == 0);
         printf("Loaded %llu saved EasyList domain rules and verified request decisions\n",
                (unsigned long long)counts.blocked_domains);

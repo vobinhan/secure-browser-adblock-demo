@@ -43,6 +43,8 @@ CMake chép bộ rule cục bộ `rules/easylist.rules` thành `bin/adblock.rule
 
 Trong Qt Creator, đặt cùng đối số ở **Projects → Run → Command line arguments**. Dùng đường dẫn tuyệt đối tới file rule nếu thư mục chạy khác thư mục client. Chạy bình thường để bắt đầu phiên với AdBlock tắt. Khi tắt, bộ đếm được giữ và các request mới đi qua bộ lọc được cộng vào **Allowed requests**.
 
+Nếu vẫn thấy quảng cáo khi AdBlock bật, kiểm tra domain của tài nguyên quảng cáo với file rule đang nạp. Bộ mặc định chặn theo domain, gồm `scdn.eclick.vn`. Quảng cáo nằm sẵn trong HTML hoặc khung quảng cáo rỗng có thể vẫn hiển thị vì app chưa áp dụng rule ẩn phần tử. Sau khi đổi file rule trong source, build lại client để CMake cập nhật `bin/adblock.rules`, rồi khởi động lại app.
+
 ## Sửa lỗi `The SUID sandbox helper binary was found, but is not configured correctly`
 
 Khi Chromium cần SUID sandbox, `bin/chrome-sandbox` phải thuộc `root:root` và có quyền `4755`. Bản giải nén vào `stage/` thuộc user hiện tại và thường có quyền `755`. Chromium ưu tiên helper cạnh subprocess, nên cần cấu hình ngay tại đường dẫn `bin/chrome-sandbox` mà log báo. [Mã kiểm tra helper của Chromium](https://chromium.googlesource.com/chromium/src/+/464aa0583bd49069e60cec7f24b2f78cb5b19212/sandbox/linux/suid/client/setuid_sandbox_host.cc#135)

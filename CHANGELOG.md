@@ -36,6 +36,7 @@
 
 ### Fixed
 
+- Added `scdn.eclick.vn` to the default Qt rule snapshot and local VnExpress rules so AdBlock cancels requests to that eClick ad host.
 - Restored `CefAdapter::OnPaint()` so the bundled SDK links into the Qt client and delivers BGRA frames and popup coordinates through the existing OSR callback.
 
 ## Implementation baseline

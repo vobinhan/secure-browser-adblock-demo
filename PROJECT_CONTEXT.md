@@ -5,8 +5,8 @@ This file is the shared handoff for Codex IDE and ChatGPT. Start here, then read
 ## Git snapshot and handoff
 
 - **Reviewed branch** — `main`
-- **Checkout baseline** — `c153a61455311540158022f802a2ea5882988eb7` (`Finalize modular browser SDK and AdBlock demo`)
-- **Application baseline** — `c153a61455311540158022f802a2ea5882988eb7`, the source revision reviewed before adding the AdBlock button and dual request counters. The commit containing this update records the implementation and verification.
+- **Checkout baseline** — `7c22774c49984898bb04a529b04167f45f180966` (`Show AdBlock toggle and request counts in Qt`)
+- **Application baseline** — `7c22774c49984898bb04a529b04167f45f180966`, the source revision reviewed before adding the eClick rule and its regression coverage.
 - **SDK version** — `2.2.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
 
 The application baseline identifies the last committed source reviewed here. Share the exact Git revision and any pending local changes so both sessions can discuss the same files.
@@ -90,7 +90,7 @@ The browser SDK 2.2 has SONAME `libsecure_browser.so.2`. It adds `sb_sdk_adblock
 | `secure-browser-sdk/src/security_manager/adblock/` | AdBlock rule parser, snapshot loader, request matcher and public C API in one module library. |
 | `secure-browser-sdk/src/security_manager/adblock/tests/` | Independent CMake entry point for the C API and C++ loader tests. |
 | `secure-browser-client-qt/ui/` | Qt source and Designer form. |
-| `secure-browser-client-qt/rules/` | Rule data retained from v1. |
+| `secure-browser-client-qt/rules/` | Local default EasyList domain snapshot and alternative rule files. Both the snapshot and the local VnExpress list cover `scdn.eclick.vn`. |
 | `scripts/`, `docs/` | SDK build/install commands and implementation context. |
 
 ## Build and test
@@ -119,4 +119,5 @@ Build the adapter by configuring `secure-browser-sdk/src/security_manager` into 
 ## Known limitations and next steps
 
 - CEF browser builds target Linux x86_64. The SDK supports one browser per instance and a single CEF initialization attempt per process after configuration validation.
+- The default Qt rule file contains domain blocks. Requests outside those domains can continue. Ad markup served within the page and empty ad containers can remain visible because the SDK only stores CSS selectors. [Qt AdBlock instructions](secure-browser-client-qt/README.md#chạy-với-adblock)
 - The installed SDK 2.2 passed the callback and C API tests, and the Qt button and both status counts passed an offscreen check. The live Qt run failed to connect to the Xvfb display before initializing Chromium. Full browser navigation, request cancellation on the network and shutdown verification require a supported desktop environment. CSS selectors remain stored for future page integration. [Pending tasks](docs/task_status.md) · [AdBlock design](adblock.md)

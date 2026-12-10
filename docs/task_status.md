@@ -1,9 +1,10 @@
 # Task status
 
-**Reviewed checkout** — `main` at `c153a61455311540158022f802a2ea5882988eb7`, the baseline before the Qt AdBlock button and request-counter changes recorded in this update. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
+**Reviewed checkout** — `main` at `7c22774c49984898bb04a529b04167f45f180966`, the baseline before the eClick rule update recorded here. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
 
 ## Completed
 
+- Added `block-domain scdn.eclick.vn` to the shipped EasyList snapshot and the smaller local rule file. The Qt app loads the copied rule file at startup. Toggling AdBlock already calls the browser API that reloads with `ReloadIgnoreCache()`.
 - Replaced the AdBlock checkbox with an ON/OFF button and wired both cumulative status-bar counts to the installed SDK 2.2. The C API addition preserves the previous statistics ABI. CEF resource callbacks count requests that continue while AdBlock is off.
 - Implemented section 1 of `adblock.md` in `secure-browser-sdk/src/security_manager/adblock/`. The module parses rules, atomically publishes immutable snapshots, and provides a standalone C API to load rules and read counts. It builds from its own CMake entry point. [Module build and API](../secure-browser-sdk/src/security_manager/adblock/README.md)
 - Implemented the request matcher from section 2 of `adblock.md`. The standalone C API takes an HTTP(S) URL and option bits, then decides allow or block using one active snapshot and the documented exception precedence.
@@ -26,6 +27,7 @@
 
 | Check | Result |
 | --- | --- |
+| eClick default rule | Reproduced `ALLOW` for `https://scdn.eclick.vn/delivery/dfp/prebid.js` before the change. The updated file staged by the Qt desktop preset returns `BLOCK` for that URL and existing eClick fixtures and `ALLOW` for the publisher URL. Both standalone C API linkages passed against the existing installed SDK, and the package suite passed 5/5. The live Qt run again failed to connect to the Xvfb display. |
 | Qt toggle and both request counts | Rebuilt and reinstalled the bundled SDK via `cmake --build build/sdk --parallel 6` and `./scripts/install-sdk.sh`. The freshly installed package passed 5/5 with `ctest --test-dir build/sdk-request-count-tests --output-on-failure`, including both C linkages, decisions in both toggle states, exceptions and count retention. The source-based security manager test passed 1/1. The Qt desktop preset built against the fresh package and `ldd -r` resolved all symbols. An offscreen Qt check against the same package verified the button text and both nonzero counts across toggles. The refreshed SDK archive passed SHA-256 verification. |
 | Stable SDK package name | Rebuilt and installed the SDK into `stage/secure-browser-sdk-browser-linux-x86_64/`. The installer reports the path. ELF verification confirmed the existing SDK and AdBlock ABI SONAMEs. The installed SDK passed 5/5 tests, and Qt reconfigured from its desktop preset, linked, and resolved SDK and CEF libraries in the new prefix. |
 | Staged AdBlock C APIs | The updated SDK 2.1.0 prefix contains both AdBlock headers and both standalone libraries. The installed-package suite passed 5/5 covering both C APIs with static and shared linkage and the CEF request callback. Both standalone clients loaded 46,978 local domain rules. A C11 check compiled the two AdBlock headers and `browser.h` together. The Qt demo rebuilt against the refreshed package. |

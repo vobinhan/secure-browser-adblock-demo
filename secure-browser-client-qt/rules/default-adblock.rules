@@ -1,6 +1,7 @@
 # Ad delivery hosts observed on the VnExpress homepage.
 # Keep the publisher domain and its article/image CDNs available.
 block-domain s.eclick.vn
+block-domain scdn.eclick.vn
 block-domain g.eclick.vn
 block-domain static.eclick.vn
 block-domain t.eclick.vn
