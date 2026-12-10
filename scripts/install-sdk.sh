@@ -18,12 +18,7 @@ if [[ ! -f "$build_dir/cmake_install.cmake" || ! -f "$build_dir/libsecure_browse
   exit 1
 fi
 
-sdk_version="$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$build_dir/CMakeCache.txt")"
-if [[ -z "$sdk_version" ]]; then
-  printf 'Could not read the SDK version from %s/CMakeCache.txt\n' "$build_dir" >&2
-  exit 1
-fi
-install_dir="${1:-$repo_dir/stage/secure-browser-sdk-browser-$sdk_version-linux-x86_64}"
+install_dir="${1:-$repo_dir/stage/secure-browser-sdk-browser-linux-x86_64}"
 if [[ "$install_dir" != /* ]]; then
   install_dir="$PWD/$install_dir"
 fi
@@ -47,4 +42,4 @@ if [[ -n "$sandbox_backup" ]]; then
   restore_sandbox
   trap - EXIT
 fi
-printf 'SDK %s installed in %s\n' "$sdk_version" "$install_dir"
+printf 'SDK installed in %s\n' "$install_dir"

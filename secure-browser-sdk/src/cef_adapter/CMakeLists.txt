@@ -1,0 +1,2 @@
+sb_add_cef_module(secure_browser_cef_adapter cef_adapter.cpp resource_request_handler.cpp)
+target_link_libraries(secure_browser_cef_adapter PRIVATE secure_browser_security_manager)

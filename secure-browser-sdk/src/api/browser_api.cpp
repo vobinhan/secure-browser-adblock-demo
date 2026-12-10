@@ -1,5 +1,5 @@
 #include "secure_browser/browser.h"
-#include "../sdk_instance.h"
+#include "sdk_core/sdk_instance.h"
 
 #include <cmath>
 #include <limits>
@@ -116,7 +116,7 @@ sb_status_t sb_browser_create(sb_sdk_t* sdk, const sb_browser_config_t* config,
     }
 
     try {
-        return sdk->m_browsers.create(sdk->m_security, *config, browser);
+        return sdk->m_browsers.create(*config, browser);
     } catch (...) {
         return SB_ERROR_INTERNAL;
     }
@@ -134,7 +134,7 @@ sb_status_t sb_browser_create_window(sb_sdk_t* sdk, const char* initialUrl,
     }
 
     try {
-        return sdk->m_browsers.createWindow(sdk->m_security, initialUrl, CefSize(width, height), browser);
+        return sdk->m_browsers.createWindow(initialUrl, CefSize(width, height), browser);
     } catch (...) {
         return SB_ERROR_INTERNAL;
     }
@@ -152,7 +152,7 @@ sb_status_t sb_browser_create_child(sb_sdk_t* sdk, const char* initialUrl, uintp
         return SB_ERROR_STATE;
     }
     try {
-        return sdk->m_browsers.createChild(sdk->m_security, initialUrl,
+        return sdk->m_browsers.createChild(initialUrl,
             static_cast<CefWindowHandle>(parentXid), CefSize(width, height), browser);
     } catch (...) {
         return SB_ERROR_INTERNAL;

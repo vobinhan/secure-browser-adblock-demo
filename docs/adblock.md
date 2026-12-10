@@ -1,6 +1,8 @@
 # Thiết kế AdBlock trong Secure Browser SDK
 
-`SecurityManager` sở hữu `AdBlockEngine` trong từng SDK instance. Host dùng C API để nạp rule, bật/tắt và đọc thống kê. Khi Chromium tải tài nguyên, CEF Adapter chuyển callback sang cùng engine. [Kiến trúc SDK](../req.md) · [SecurityManager](../secure-browser-sdk/src/security/security_manager.h)
+> Tài liệu lưu lại thiết kế và kiểm thử của SDK 1.x. SDK 2.0 đã gỡ AdBlock. Dùng [hướng dẫn build hiện tại](build-commands.md) và [bối cảnh dự án](../PROJECT_CONTEXT.md) khi làm việc với source hiện tại. [Mã nguồn SDK 1.x](https://github.com/vobinhan/secure-browser-adblock-demo/tree/54abf3320c8d6c0e0a1c55f82868f7b98f462d00).
+
+`SecurityManager` sở hữu `AdBlockEngine` trong từng SDK instance. Host dùng C API để nạp rule, bật/tắt và đọc thống kê. Khi Chromium tải tài nguyên, CEF Adapter chuyển callback sang cùng engine. [Kiến trúc SDK](../req.md) · [SecurityManager](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/security/security_manager.h)
 
 ```mermaid
 flowchart LR
@@ -20,7 +22,7 @@ flowchart LR
 
 ## Nạp và thay bộ rule
 
-Ứng dụng chọn `sb_adblock_load_rules()` hoặc `sb_adblock_load_custom_rules()`. Qt client hiện gọi hàm mặc định với `easylist.rules`. Hai hàm dùng cùng parser và báo số dòng lỗi theo file đã truyền. Mỗi SDK instance có một bộ rule đang hoạt động. Khi file hợp lệ, SDK thay bộ đang hoạt động bằng snapshot mới. Request đã lấy snapshot trước đó giữ phiên bản đó đến khi đánh giá xong. File lỗi cú pháp trả `SB_ERROR_RULE`, lỗi I/O trả `SB_ERROR_IO`. [C API](../secure-browser-sdk/src/api/adblock_api.cpp) · [Parser](../secure-browser-sdk/src/adblock/rule_parser.cpp) · [RuleStore](../secure-browser-sdk/src/adblock/rules.h)
+Ứng dụng chọn `sb_adblock_load_rules()` hoặc `sb_adblock_load_custom_rules()`. Qt client hiện gọi hàm mặc định với `easylist.rules`. Hai hàm dùng cùng parser và báo số dòng lỗi theo file đã truyền. Mỗi SDK instance có một bộ rule đang hoạt động. Khi file hợp lệ, SDK thay bộ đang hoạt động bằng snapshot mới. Request đã lấy snapshot trước đó giữ phiên bản đó đến khi đánh giá xong. File lỗi cú pháp trả `SB_ERROR_RULE`, lỗi I/O trả `SB_ERROR_IO`. [C API](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/api/adblock_api.cpp) · [Parser](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/adblock/rule_parser.cpp) · [RuleStore](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/adblock/rules.h)
 
 ```mermaid
 sequenceDiagram
@@ -46,9 +48,9 @@ sequenceDiagram
 
 ## Đánh giá request
 
-`GetResourceRequestHandler()` tạo handler cho request. CEF gọi `OnBeforeResourceLoad()` trên luồng I/O. Matcher kiểm tra bộ rule đang hoạt động theo thứ tự **ngoại lệ URL → ngoại lệ domain → domain chặn → tiền tố URL chặn**. Với URL không khớp rule hoặc khi tắt AdBlock, engine trả `ALLOW`. Engine tăng đúng một bộ đếm theo quyết định cuối cùng. [CEF Adapter](../secure-browser-sdk/src/browser/cef_adapter.cpp) · [Engine](../secure-browser-sdk/src/adblock/engine.cpp) · [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp)
+`GetResourceRequestHandler()` tạo handler cho request. CEF gọi `OnBeforeResourceLoad()` trên luồng I/O. Matcher kiểm tra bộ rule đang hoạt động theo thứ tự **ngoại lệ URL → ngoại lệ domain → domain chặn → tiền tố URL chặn**. Với URL không khớp rule hoặc khi tắt AdBlock, engine trả `ALLOW`. Engine tăng đúng một bộ đếm theo quyết định cuối cùng. [CEF Adapter](../secure-browser-sdk/src/cef_adapter/cef_adapter.cpp) · [Engine](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/adblock/engine.cpp) · [Matcher](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/adblock/rule_matcher.cpp)
 
-Host có thể gọi `sb_adblock_set_enabled()` rồi yêu cầu tải lại trang. Bộ đếm cộng dồn trong suốt vòng đời SDK. Sau khi tắt AdBlock, `Blocked` giữ số đã đếm trước đó. Khi bật, `Blocked` tăng với các request mới khớp rule. `Allowed` tăng cho thấy request đã được engine đánh giá và được phép tải. [C API](../secure-browser-sdk/src/api/adblock_api.cpp)
+Host có thể gọi `sb_adblock_set_enabled()` rồi yêu cầu tải lại trang. Bộ đếm cộng dồn trong suốt vòng đời SDK. Sau khi tắt AdBlock, `Blocked` giữ số đã đếm trước đó. Khi bật, `Blocked` tăng với các request mới khớp rule. `Allowed` tăng cho thấy request đã được engine đánh giá và được phép tải. [C API](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/api/adblock_api.cpp)
 
 ```mermaid
 sequenceDiagram
@@ -102,7 +104,7 @@ Với bộ rule trên, `ads.example.test/banner.js` bị chặn, `trusted.ads.ex
 
 `block-url-prefix` nhận URL HTTP hoặc HTTPS đầy đủ kết thúc bằng `/`. Rule được so với tiền tố của URL đã chuẩn hóa và áp dụng cho mọi query dưới thư mục đó. Ví dụ `https://cdn.example.test/assets/ads/banner.js?v=1` bị chặn, còn `https://cdn.example.test/assets/news/main.js` vẫn tải. `allow-url` và `allow-domain` có ưu tiên cao hơn.
 
-Khi nạp rule, parser sắp xếp tiền tố URL và gộp các mục trùng hoặc đã được tiền tố cha bao phủ. Matcher dùng tìm kiếm nhị phân để tìm một tiền tố ứng viên. Phần xử lý này giảm số lần so sánh trên luồng I/O khi trang gửi nhiều request và bộ rule có nhiều tiền tố URL. CEF tạo handler theo request, còn các lượt đánh giá trong SDK dùng chung snapshot bất biến và cộng bộ đếm atomic của instance. [Parser](../secure-browser-sdk/src/adblock/rule_parser.cpp) · [Matcher](../secure-browser-sdk/src/adblock/rule_matcher.cpp)
+Khi nạp rule, parser sắp xếp tiền tố URL và gộp các mục trùng hoặc đã được tiền tố cha bao phủ. Matcher dùng tìm kiếm nhị phân để tìm một tiền tố ứng viên. Phần xử lý này giảm số lần so sánh trên luồng I/O khi trang gửi nhiều request và bộ rule có nhiều tiền tố URL. CEF tạo handler theo request, còn các lượt đánh giá trong SDK dùng chung snapshot bất biến và cộng bộ đếm atomic của instance. [Parser](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/adblock/rule_parser.cpp) · [Matcher](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/src/adblock/rule_matcher.cpp)
 
 ## Các quyết định thiết kế
 

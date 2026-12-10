@@ -11,9 +11,9 @@ endif()
 
 # Tìm dependency trước khi đọc các target đã export.
 include(CMakeFindDependencyMacro)
-find_dependency(Threads)
 if(SecureBrowser_WITH_BROWSER)
-    # Bản browser có liên kết với X11.
+    # Bản browser liên kết với thread và X11.
+    find_dependency(Threads)
     find_dependency(X11)
 endif()
 

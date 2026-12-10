@@ -62,15 +62,9 @@
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="adblockButton">
+        <widget class="QCheckBox" name="adBlockCheckBox">
          <property name="text">
-          <string>AdBlock on</string>
-         </property>
-         <property name="checkable">
-          <bool>true</bool>
-         </property>
-         <property name="checked">
-          <bool>true</bool>
+          <string>AdBlock</string>
          </property>
         </widget>
        </item>

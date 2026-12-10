@@ -1,6 +1,6 @@
 # Kiểm tra nền tảng vì module này dùng bản CEF binary dành cho Linux x86_64.
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64)$")
-    message(FATAL_ERROR "The CEF browser target currently supports Linux x86_64. Use -DSB_BUILD_BROWSER=OFF for the policy-only SDK.")
+    message(FATAL_ERROR "The CEF browser target currently supports Linux x86_64. Use -DSB_BUILD_BROWSER=OFF for the SDK core.")
 endif()
 
 # Cho phép cấu hình bằng -DCEF_ROOT và dùng biến môi trường làm giá trị ban đầu.

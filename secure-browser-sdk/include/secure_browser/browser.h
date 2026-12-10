@@ -2,6 +2,7 @@
 #define SECURE_BROWSER_BROWSER_H
 
 #include "secure_browser.h"
+#include "adblock.h"
 #include <stddef.h>
 #include <stdint.h>
 

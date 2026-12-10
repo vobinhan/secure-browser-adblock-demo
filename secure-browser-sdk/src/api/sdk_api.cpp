@@ -1,16 +1,15 @@
 #include "secure_browser/secure_browser.h"
-#include "../sdk_instance.h"
+#include "sdk_core/sdk_instance.h"
 
 #include <memory>
 
-sb_status_t sb_sdk_create(const sb_sdk_config_t* config, sb_sdk_t** sdk) 
-{
+sb_status_t sb_sdk_create(const sb_sdk_config_t*, sb_sdk_t** sdk) {
     if (!sdk) {
         return SB_ERROR_ARGUMENT;
     }
     *sdk = nullptr;
     try {
-        auto instance = std::make_unique<sb_sdk>(!config || config->enable_adblock != 0);
+        auto instance = std::make_unique<sb_sdk>();
         *sdk = instance.release();
         return SB_OK;
     } catch (...) {

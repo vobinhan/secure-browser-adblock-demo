@@ -22,17 +22,17 @@ typedef enum {
     SB_OK = 0,
     SB_ERROR_ARGUMENT = 1,
     SB_ERROR_IO = 2,
-    SB_ERROR_RULE = 3,
+    /* Value 3 was used by the v1 AdBlock API. */
     SB_ERROR_INTERNAL = 4,
     SB_ERROR_STATE = 5,
     SB_ERROR_THREAD = 6
 } sb_status_t;
 
 typedef struct {
-    int enable_adblock;
+    int reserved;
 } sb_sdk_config_t;
 
-/* NULL config uses defaults (AdBlock enabled). The caller owns the handle. */
+/* Pass NULL or a zero-initialized config. The caller owns the handle. */
 SB_API sb_status_t sb_sdk_create(const sb_sdk_config_t* config, sb_sdk_t** sdk);
 /* Stop and join all callers before destroying. Shut down the browser runtime
    first if it was started. Accepts NULL. */

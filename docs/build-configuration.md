@@ -1,5 +1,7 @@
 # Cấu hình build Secure Browser SDK và các client
 
+> Tài liệu lưu lại thiết kế và kiểm thử của SDK 1.x. SDK 2.0 đã gỡ AdBlock. Dùng [hướng dẫn build hiện tại](build-commands.md) và [bối cảnh dự án](../PROJECT_CONTEXT.md) khi làm việc với source hiện tại. [Mã nguồn SDK 1.x](https://github.com/vobinhan/secure-browser-adblock-demo/tree/54abf3320c8d6c0e0a1c55f82868f7b98f462d00).
+
 Repo có hai project CMake chính. Project SDK tạo thư viện tĩnh và thư viện động, rồi cài chúng cùng header và metadata CMake. Project Qt tìm package đã cài, sinh header giao diện và liên kết executable với SDK. Ví dụ C và demo Rust cũng dùng package đã cài. Demo Python nạp thư viện động lúc chạy. [SDK CMake](../secure-browser-sdk/CMakeLists.txt) · [Qt CMake](../secure-browser-client-qt/CMakeLists.txt) · [Lệnh build](build-commands.md)
 
 ## 1. Sơ đồ từ file cấu hình đến đầu ra
@@ -211,8 +213,7 @@ Preset là cách lưu lệnh mặc định để terminal và Qt Creator dùng l
 flowchart LR
     Cmake["Qt CMakeLists.txt"] -->|add_custom_command OUTPUT| Task["Ninja chạy cmake -P ImportEasyList.cmake"]
     Base["default-adblock.rules"] -->|EASYLIST_BASE_RULES| Task
-    Offline["SB_EASYLIST_SOURCE<br/>file EasyList tải sẵn"] -->|EASYLIST_INPUT nếu được chỉ định| Task
-    Web["URL EasyList trong script"] -->|file DOWNLOAD khi chưa có input| Task
+    Offline["SB_EASYLIST_SOURCE<br/>file EasyList trên ổ đĩa"] -->|EASYLIST_INPUT nếu được chỉ định| Task
     Task -->|lọc, ghép và rename file tạm| Rules["build/desktop/bin/easylist.rules"]
     Rules -->|DEPENDS| DataTarget["Target easylist_rules"]
     DataTarget -->|add_dependencies| AppTarget["Target secure_browser_qt_client"]
@@ -220,11 +221,11 @@ flowchart LR
     Rules -->|main.cpp mở khi chạy| Runtime["sb_adblock_load_rules"]
 ```
 
-- `set(SB_EASYLIST_SOURCE "" CACHE FILEPATH ...)` khai báo đường dẫn tùy chọn cho EasyList đã tải. `set(easyListCommand ...)` gom lệnh CMake và các đối số `-DEASYLIST_INPUT=...`, `-DEASYLIST_OUTPUT=...`, `-DEASYLIST_BASE_RULES=...`. `cmake -P` chạy script CMake riêng ở bước build. [Tham số của script](../secure-browser-client-qt/CMakeLists.txt#L42)
+- `set(SB_EASYLIST_SOURCE "" CACHE FILEPATH ...)` khai báo đường dẫn tùy chọn cho EasyList trên ổ đĩa. Nếu bỏ trống, script tạo đầu ra chỉ từ `default-adblock.rules`. `set(easyListCommand ...)` gom lệnh CMake và các đối số `-DEASYLIST_INPUT=...`, `-DEASYLIST_OUTPUT=...`, `-DEASYLIST_BASE_RULES=...`. `cmake -P` chạy script CMake riêng ở bước build. [Tham số của script](../secure-browser-client-qt/CMakeLists.txt#L42)
 - `add_custom_command(OUTPUT ... COMMAND ... DEPENDS ... VERBATIM)` khai báo cách sinh file và những đầu vào làm file cần được tạo lại. `VERBATIM` yêu cầu CMake xử lý quoting đối số cho công cụ build. `add_custom_target(easylist_rules DEPENDS ...)` đưa file vào đồ thị build. `add_dependencies(secure_browser_qt_client easylist_rules)` buộc target Qt kéo theo target rule. `update_easylist` là target gọi script chủ động mỗi khi yêu cầu build target đó. [Target tạo và cập nhật rule](../secure-browser-client-qt/CMakeLists.txt#L55)
-- `function(reportImportFailure reason)` nhận thông điệp lỗi để chọn cách xử lý. Build mặc định truyền `EASYLIST_ALLOW_FALLBACK=ON`, nên script có thể ghi bộ local nếu chưa có đầu ra và báo cảnh báo. Target cập nhật gọi script theo cấu hình nghiêm ngặt và báo lỗi nếu import thất bại. File đầu ra cũ được giữ khi script chưa đến bước đổi tên. [Cách xử lý lỗi import](../secure-browser-client-qt/cmake/ImportEasyList.cmake#L14)
-- `file(DOWNLOAD ... TLS_VERIFY ON TIMEOUT 20 STATUS ...)` lấy danh sách khi chưa có file input. `file(STRINGS ... REGEX ...)` lấy các dòng khớp pattern. Cú pháp chuỗi ngoặc `[=[\^]=]` giữ nguyên dấu gạch chéo ngược để regex khớp ký tự `^`. `foreach(... IN LISTS ...)` duyệt danh sách, `CMAKE_MATCH_1` lấy nhóm capture đầu tiên và `DEFINED exceptionHost_${suffix}` kiểm tra biến đánh dấu ngoại lệ cho host đó. [Đọc và lọc EasyList](../secure-browser-client-qt/cmake/ImportEasyList.cmake#L37)
-- `file(WRITE ...)` tạo file tạm với base rules, rồi `file(APPEND ...)` thêm các dòng `block-domain` đã chuyển đổi. `file(RENAME ...)` đưa file đã tạo vào đường dẫn đầu ra. Qt mở file này lúc chạy, trừ khi người dùng truyền `--rules`. File `adblock.rules` mẫu có thể dùng qua tùy chọn đó. [Ghi kết quả import](../secure-browser-client-qt/cmake/ImportEasyList.cmake#L93) · [Chọn file lúc chạy](../secure-browser-client-qt/ui/main.cpp#L52)
+- `function(reportImportFailure reason)` chọn cách xử lý khi file EasyList cục bộ đã cấu hình có dữ liệu không hợp lệ. Build mặc định truyền `EASYLIST_ALLOW_FALLBACK=ON`, nên script có thể ghi rule trong repo nếu chưa có đầu ra và báo cảnh báo. Target cập nhật báo lỗi nếu import thất bại, giữ file đã sinh lần trước. [Cách xử lý lỗi import](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-client-qt/cmake/ImportEasyList.cmake#L11)
+- `file(STRINGS ... REGEX ...)` lấy các dòng khớp pattern từ file input. Cú pháp chuỗi ngoặc `[=[\^]=]` giữ nguyên dấu gạch chéo ngược để regex khớp ký tự `^`. `foreach(... IN LISTS ...)` duyệt danh sách, `CMAKE_MATCH_1` lấy nhóm capture đầu tiên và `DEFINED exceptionHost_${suffix}` kiểm tra biến đánh dấu ngoại lệ cho host đó. [Đọc và lọc EasyList](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-client-qt/cmake/ImportEasyList.cmake#L42)
+- `file(WRITE ...)` tạo file tạm chứa rule mặc định. Khi nhập thêm EasyList, `file(APPEND ...)` thêm các dòng `block-domain` đã chuyển đổi. `file(RENAME ...)` đưa file hoàn chỉnh vào đường dẫn đầu ra. Qt mở file này lúc chạy, trừ khi người dùng truyền `--rules`. [Ghi kết quả import](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-client-qt/cmake/ImportEasyList.cmake#L77) · [Chọn file lúc chạy](../secure-browser-client-qt/ui/main.cpp#L55)
 
 ## 5. Script Bash và build client mẫu
 
@@ -244,11 +245,11 @@ Hai script dùng `#!/usr/bin/env bash` để chạy bằng Bash. `set -euo pipef
 
 | File | Cú pháp và kết quả |
 | --- | --- |
-| `secure-browser-sdk/examples/bundled_client/CMakeLists.txt` | `find_package(SecureBrowser 1 CONFIG REQUIRED)` tìm gói đã cài và kiểm tra gói bundled. `add_executable(browser_client main.c)` tạo executable, `target_compile_features(... c_std_11)` yêu cầu C11, `target_link_libraries(... SecureBrowser::shared)` liên kết SDK. Hai macro runtime được lấy giống Qt. [CMake ví dụ C](../secure-browser-sdk/examples/bundled_client/CMakeLists.txt) |
-| `demo/rust/Cargo.toml` | `[package]` mở bảng TOML chứa `name`, `version`, `edition`, phiên bản Rust tối thiểu `rust-version` và `publish = false`. Khi chạy Cargo, target mặc định lấy `src/main.rs`, tạo executable `secure-browser-rust-demo` trong `target/debug/` với profile dev. [Manifest Rust](../demo/rust/Cargo.toml) |
-| `demo/rust/Cargo.lock` | Cargo sinh file khóa. `version = 3` ở đầu là định dạng lockfile. `[[package]]` là một mục trong mảng bảng TOML. Hiện file chỉ ghi package demo vì demo dùng thư viện chuẩn Rust. [Lockfile](../demo/rust/Cargo.lock) |
-| `demo/rust/build.rs` | Cargo chạy build script trước khi link. `cargo:rerun-if-env-changed=...` theo dõi `SECURE_BROWSER_SDK_ROOT`. `cargo:rustc-link-search=native=...` đưa thư mục `lib/` ra linker, `cargo:rustc-link-lib=dylib=secure_browser` liên kết shared library và `cargo:rustc-link-arg=-Wl,-rpath,...` ghi đường tìm thư viện lúc chạy. [Build script Rust](../demo/rust/build.rs) |
-| `demo/python/main.py` | Python lấy SDK root từ môi trường hoặc `stage/`, rồi gọi `ctypes.CDLL(...)` với đường dẫn `lib/libsecure_browser.so`. Việc nạp diễn ra lúc chạy script. Demo này dùng thư viện chuẩn Python. [Điểm nạp SDK](../demo/python/main.py) |
+| `secure-browser-sdk/examples/bundled_client/CMakeLists.txt` | `find_package(SecureBrowser 1 CONFIG REQUIRED)` tìm gói đã cài và kiểm tra gói bundled. `add_executable(browser_client main.c)` tạo executable, `target_compile_features(... c_std_11)` yêu cầu C11, `target_link_libraries(... SecureBrowser::shared)` liên kết SDK. Hai macro runtime được lấy giống Qt. [CMake ví dụ C](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/secure-browser-sdk/examples/bundled_client/CMakeLists.txt) |
+| `demo/rust/Cargo.toml` | `[package]` mở bảng TOML chứa `name`, `version`, `edition`, phiên bản Rust tối thiểu `rust-version` và `publish = false`. Khi chạy Cargo, target mặc định lấy `src/main.rs`, tạo executable `secure-browser-rust-demo` trong `target/debug/` với profile dev. [Manifest Rust](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/demo/rust/Cargo.toml) |
+| `demo/rust/Cargo.lock` | Cargo sinh file khóa. `version = 3` ở đầu là định dạng lockfile. `[[package]]` là một mục trong mảng bảng TOML. Hiện file chỉ ghi package demo vì demo dùng thư viện chuẩn Rust. [Lockfile](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/demo/rust/Cargo.lock) |
+| `demo/rust/build.rs` | Cargo chạy build script trước khi link. `cargo:rerun-if-env-changed=...` theo dõi `SECURE_BROWSER_SDK_ROOT`. `cargo:rustc-link-search=native=...` đưa thư mục `lib/` ra linker, `cargo:rustc-link-lib=dylib=secure_browser` liên kết shared library và `cargo:rustc-link-arg=-Wl,-rpath,...` ghi đường tìm thư viện lúc chạy. [Build script Rust](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/demo/rust/build.rs) |
+| `demo/python/main.py` | Python lấy SDK root từ môi trường hoặc `stage/`, rồi gọi `ctypes.CDLL(...)` với đường dẫn `lib/libsecure_browser.so`. Việc nạp diễn ra lúc chạy script. Demo này dùng thư viện chuẩn Python. [Điểm nạp SDK](https://github.com/vobinhan/secure-browser-adblock-demo/blob/54abf3320c8d6c0e0a1c55f82868f7b98f462d00/demo/python/main.py) |
 
 ## 6. Liên kết và nạp thư viện lúc chạy
 
@@ -288,7 +289,7 @@ readelf -d secure-browser-client-qt/build/desktop/bin/secure_browser_qt_client
 | Phần kiểm tra | Kết quả |
 | --- | --- |
 | Root `CMakeLists.txt` với `SB_BUILD_BROWSER=OFF` | Configure, build Release và install thành công trong thư mục tạm. Có đủ `.a`, `.so`, hai header cơ sở và AdBlock, cùng bốn file CMake package của bản Release. Một client C độc lập tìm package bằng `find_package()`, link lần lượt với `SecureBrowser::static` và `SecureBrowser::shared`. Cả hai executable tạo được handle và in phiên bản `1.1.0`. |
-| SDK browser với `SB_BUILD_BROWSER=ON` và `SB_BUNDLE_CEF=ON` | Configure thành công. Đồ thị Ninja có hai thư viện SDK, wrapper và subprocess. Lần kiểm tra này dừng ở configure. Source hiện có khai báo `CefAdapter::OnPaint()` thiếu định nghĩa, đã từng gây lỗi khi kiểm tra linker nghiêm ngặt. [Khai báo callback](../secure-browser-sdk/src/browser/cef_adapter.h#L34) |
+| SDK browser với `SB_BUILD_BROWSER=ON` và `SB_BUNDLE_CEF=ON` | Configure thành công. Đồ thị Ninja có hai thư viện SDK, wrapper và subprocess. Sau khi khôi phục `CefAdapter::OnPaint()`, hai thư viện đã được build lại và cài vào `stage/`. Qt và ví dụ C đều link được với package vừa cài. [Kết quả kiểm tra hiện tại](task_status.md) |
 | Qt client với preset `desktop` và package SDK có sẵn trong `stage/` | Build Debug và link thành công. Xác nhận có executable, `ui_mainwindow.h` và `easylist.rules`. Đã chạy target `update_easylist` bằng file đầu vào nội bộ và kiểm tra `NEEDED`, `RUNPATH` bằng `readelf`. |
 | Ví dụ C, Python và script Bash | Ví dụ C build với gói trong `stage/`. Python gọi shared library của SDK core vừa cài và trả kết quả `BLOCK`. Hai script Bash qua kiểm tra cú pháp `bash -n`. |
 | Runtime đồ họa và Rust | Phiên kiểm tra tập trung vào cấu hình và liên kết. Chưa chạy Chromium trên giao diện. Rust được đối chiếu theo manifest và build script, máy kiểm tra thiếu Cargo trong `PATH`. |

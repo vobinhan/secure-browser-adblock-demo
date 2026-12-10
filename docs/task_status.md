@@ -1,27 +1,51 @@
 # Task status
 
-**Reviewed application snapshot** — `main` at `54abf3320c8d6c0e0a1c55f82868f7b98f462d00`. Use `git rev-parse HEAD` for the exact handoff revision. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
+**Reviewed checkout** — `main` at `9705724207eed52b8a6e9468986a86dfef021c28`, the baseline for the pending SDK package and Qt AdBlock demo changes. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
 
 ## Completed
 
-- Created the shared Codex IDE and ChatGPT handoff and added the per-task documentation requirements in `AGENTS.md`.
-- Reviewed the SDK and Qt client structure, C API, CEF lifecycle, and AdBlock rules and request flow against the application snapshot.
+- Implemented section 1 of `adblock.md` in `secure-browser-sdk/src/security_manager/adblock/`. The module parses rules, atomically publishes immutable snapshots, and provides a standalone C API to load rules and read counts. It builds from its own CMake entry point. [Module build and API](../secure-browser-sdk/src/security_manager/adblock/README.md)
+- Implemented the request matcher from section 2 of `adblock.md`. The standalone C API takes an HTTP(S) URL and option bits, then decides allow or block using one active snapshot and the documented exception precedence.
+- Simplified the module build to one `secure_browser_adblock` target per configuration. Moved test targets into `adblock/tests/CMakeLists.txt`. Module consumers link the target through `add_subdirectory()`.
+- Added `SecurityManagerAdapter` with RAII ownership, per-instance AdBlock toggle, rule loading, and typed resource dispatch. It uses the standalone AdBlock C API.
+- Connected CEF `OnBeforeResourceLoad()` to `SecurityManagerAdapter::checkResourceRequest()`. Added browser C API controls and the Qt `--adblock-rules` option. AdBlock stays disabled by default.
+- Built and installed SDK 2.1.0 with bundled CEF and exported CMake targets. The archive and SHA-256 file are in `stage/`. The Qt client uses that SDK package, ships a local default rule file in its build output and displays controls for filtering and cumulative blocked requests.
+- Reinstalled and rearchived SDK 2.1.0 with the dedicated browser AdBlock header, standalone AdBlock header and both standalone libraries.
+- Changed the default install and archive names to `secure-browser-sdk-browser-linux-x86_64` and shortened shared-library filenames to their ABI SONAMEs.
+- Declared parser helpers under `BasicRuleParser` and rule dispatch under `AdBlockLoader` in the corresponding internal headers.
+- Simplified `AdBlockLoader::getStorage()` to read a named snapshot with `std::atomic_load()`.
+- Removed AdBlock policy code and public API, CEF request handlers, Qt controls and rule generation, and the Python and Rust demos. Retained the saved rule files as development data.
+- Bumped SDK major and SONAME to 2 and updated the Qt preset.
+- Split SDK Core, CEF Runtime, Browser Manager, and CEF Adapter into their own module CMake files. Individual static archives build on request. The public SDK libraries incorporate the compiled module objects directly.
+- Moved the standalone AdBlock C header into the SDK's public include tree. SDK install rules select the headers matching the shipped SDK libraries.
+- Removed the SDK install rule for the C browser example. The required `secure_browser_subprocess` now lives in the CEF Runtime module and retains its exported target.
+- Archived the 1.x AdBlock and implementation documents as historical references. [Current build commands](build-commands.md)
 
 ## Verification
 
 | Check | Result |
 | --- | --- |
-| Fresh Release SDK core | Configure, build, and install passed with `SB_BUILD_BROWSER=OFF` and `SB_BUNDLE_CEF=OFF`. Both static and shared libraries were produced. |
-| Python policy demo | Passed against the fresh core package. The demo created a handle, loaded its sample rule, and reported `https://ads.example.test/banner.js -> BLOCK`. |
-| Fresh bundled CEF build | Configure passed. A targeted build of the browser manager stopped at `cef_adapter.h` because `gì` does not name a type. This confirmed the source-level compile blocker. |
-| Browser linking and runtime | Current browser link and runtime checks are blocked by the compile error. Earlier strict link verification identified the missing `CefAdapter::OnPaint()` definition. See [CEF internals](sdk-cpp-and-cef-internals.md#7-tình-trạng-source-browser-khi-đối-chiếu). |
-| Qt and examples | A prior review built the Qt client and the C example against an installed browser SDK in `stage/`. Current Qt browser smoke, Rust execution, and live VnExpress request capture remain unverified for this handoff. |
+| Stable SDK package name | Rebuilt and installed the SDK into `stage/secure-browser-sdk-browser-linux-x86_64/`. The installer reports the path. ELF verification confirmed the existing SDK and AdBlock ABI SONAMEs. The installed SDK passed 5/5 tests, and Qt reconfigured from its desktop preset, linked, and resolved SDK and CEF libraries in the new prefix. |
+| Staged AdBlock C APIs | The updated SDK 2.1.0 prefix contains both AdBlock headers and both standalone libraries. The installed-package suite passed 5/5 covering both C APIs with static and shared linkage and the CEF request callback. Both standalone clients loaded 46,978 local domain rules. A C11 check compiled the two AdBlock headers and `browser.h` together. The Qt demo rebuilt against the refreshed package. |
+| SDK 2.1 package and demo | The Release browser SDK and its core-only configuration built. The archive checksum and manifest passed. The updated callback and C API suite passed 3/3 against newly installed static and shared SDK 2.1. `cmake --preset desktop` and the Qt build passed, with `ldd -r` resolving the installed SDK and CEF. An offscreen Qt check used the real SDK archive from the installed package and verified the checkbox, the displayed nonzero count, and the preserved count across toggles. |
+| Clean SDK rebuild before Qt work | Removed the previous SDK-generated build directories, rebuilt the bundled Release SDK with `scripts/rebuild-sdk.sh`, built all six module archives, and installed into a fresh `stage/secure-browser-sdk-browser-2.0.0-linux-x86_64/` with `scripts/install-sdk.sh`. The fresh package passed all three CEF request integration tests. The public headers match the 26 browser SDK exports, 3 core exports, and 6 standalone AdBlock exports. Independent C consumers passed with the fresh static and shared core and AdBlock libraries. Both standalone AdBlock consumers loaded 46,978 local domain rules. The Qt build and live browser smoke test were outside this rebuild. |
+| CEF request integration | Built and reinstalled the strict-link bundled SDK and linked Qt against it. `ctest --test-dir build/cef-request-tests --output-on-failure` passed 3/3. Direct callback tests cover allow/block decisions, disabled filtering, exception rules, party context and handler lifetime. The two C tests use the current installed static and shared SDK. The only added public C symbols are `sb_sdk_adblock_load_rules` and `sb_sdk_adblock_set_enabled`. |
+| Current regressions | Fresh core-only build passed. Standalone AdBlock static tests passed 2/2, shared C API test passed 1/1, and the security manager adapter test passed 1/1. |
+| Public C headers | A C11 compiler accepted all three headers from the common source include directory. Fresh AdBlock test builds passed 2/2 static and 1/1 shared, and the security manager adapter test passed 1/1. The SDK core package was installed into a fresh prefix and the bundled package was reinstalled. Each package exposed its expected headers and passed 2/2 C consumer checks. |
+| Security manager adapter | Fresh strict Release build of the adapter archive passed. Its independent CTest suite passed 1/1 with static AdBlock and 1/1 with shared AdBlock. It verifies enable/disable, request metadata mapping, exception behavior, reload preservation, and isolation between instances. Both builds use module source. |
+| AdBlock regression | Fresh static build of the existing AdBlock tests passed 2/2 against the current source. |
+| AdBlock module build | Fresh strict Release builds of `build/adblock-module` and `build/adblock-module-shared` passed. Ninja lists one library target and zero test executables in each module build. |
+| Independent AdBlock tests | Fresh static test build passed 2/2 tests. Fresh shared test build passed 1/1 public C API test. Both C executables loaded 46,978 local domain rules, blocked `s.eclick.vn` and allowed `vnexpress.net`, using the current module build from source. |
+| AdBlock sanitizers | All 3 tests passed under AddressSanitizer and UndefinedBehaviorSanitizer with leak detection disabled before the CMake split. |
+| SDK core | Fresh root and direct SDK builds passed with `SB_BUILD_BROWSER=OFF`. Two C consumers compiled against the newly installed core package and passed the static and shared C API checks. The 3 exported C symbols match the pre-split build. |
+| Bundled browser SDK | Build and install passed with `SB_BUILD_BROWSER=ON`, `SB_BUNDLE_CEF=ON` and `-Wl,--no-undefined`. All four module archives built explicitly. Two independent C consumers passed against the freshly installed static and shared SDK. The 24 exported C symbols match the pre-split build. The public static archive contains the objects for all four modules. |
+| Qt client and CEF adapter | Fresh Qt build linked against the new bundled package and `ldd -r` found no unresolved symbols. A direct check using the newly built CEF Adapter archive verified default request handling, OSR view and popup frame delivery, and the close callback. |
+| Live browser runtime | The Qt SDK 2.1 smoke attempt failed before Chromium initialized because Xvfb could not bind its X11 socket. An earlier OSR smoke attempt hit a Chromium sandbox permission error. Live page request cancellation and shutdown remain to be checked in a supported desktop environment. |
 
 ## Pending implementation
 
 | Priority | Task | Completion evidence |
 | --- | --- | --- |
-| Next | Restore a clean CEF adapter build. Correct the stray header token and reconcile the `OnPaint()` declaration with the supported public OSR behavior. [CEF adapter](../secure-browser-sdk/src/browser/cef_adapter.h) | Fresh browser SDK build and link succeed. A C or Qt client links against the freshly installed package. |
-| After the CEF build is restored | Exercise Qt X11 embedding, navigation, AdBlock ON/OFF and counters, and full browser shutdown. Verify the standalone window and OSR routes with hosts that exercise them. [Build and demo instructions](build-commands.md) | Use the freshly installed SDK and record per-mode results, including any X11, resource, or sandbox dependency. |
-| After browser smoke | Confirm live VnExpress request and rule coverage. Check `scdn.eclick.vn` and shared CDN paths before deciding on targeted rule changes. [VnExpress case study](vnexpress-adblock.md) | Record actual requests and decisions, the loaded rule snapshot, and an ordinary page navigation check. |
-| Future scope | Validate target platforms beyond the current Linux x86_64 CEF build. Specify and implement additional security policies as requested. [Requirements](../req.md) | Document platform support and test each added policy through its SDK and browser integration entry points. |
+| Next AdBlock check | Run the Qt client on a supported desktop with a page containing an allowed and a blocked resource. Toggle AdBlock through the checkbox. | Compare server logs and the Qt counter while toggling. Verify allowed resources still load and the counter increases only when AdBlock cancels requests. |
+| Next | Exercise Qt navigation and shutdown with the new package. Smoke-test separate-window and OSR modes with appropriate hosts. [Build instructions](build-commands.md) | Record which browser modes ran and any missing display or CEF runtime dependencies. |
+| Future scope | Validate platforms beyond the current Linux x86_64 browser build. Specify future security policies separately. [Requirements](../req.md) | Record tested platforms and verify each added feature through the intended SDK and browser entry points. |

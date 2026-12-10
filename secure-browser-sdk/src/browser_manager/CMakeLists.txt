@@ -1,0 +1,3 @@
+sb_add_cef_module(secure_browser_browser_manager browser_manager.cpp)
+target_link_libraries(secure_browser_browser_manager_objects PRIVATE X11::X11)
+target_link_libraries(secure_browser_browser_manager PRIVATE secure_browser_cef_adapter X11::X11)

@@ -1,6 +1,6 @@
 # Secure Browser
 
-Secure Browser SDK cung cấp C API cho Chromium qua CEF và bộ lọc AdBlock. [Secure Browser SDK](secure-browser-sdk/README.md) · [Thiết kế AdBlock](docs/adblock.md)
+Secure Browser SDK 2.1 cung cấp C API cho Chromium qua CEF. [Secure Browser SDK](secure-browser-sdk/README.md) · [Qt client](secure-browser-client-qt/README.md)
 
 ## Demo Qt đã lưu trên GitHub
 
@@ -14,20 +14,7 @@ cmake --build build/sdk
 cmake --install build/sdk --prefix "$PWD/build/sdk-install"
 ```
 
-Package cung cấp `SecureBrowser::static` và `SecureBrowser::shared`. [Thiết kế và luồng xử lý AdBlock](docs/adblock.md) · [CMake SDK](secure-browser-sdk/CMakeLists.txt)
-
-## Viết rule cho SDK AdBlock
-
-```text
-block-domain 127.0.0.2
-allow-url http://127.0.0.2:8765/essential.js
-block-domain ads.example.test
-allow-domain trusted.ads.example.test
-```
-
-- `block-domain` và `allow-domain` áp dụng cho hostname và subdomain đúng ranh giới dấu chấm. Rule IPv4 khớp đúng địa chỉ.
-- `allow-url` khớp URL đích HTTP(S), gồm scheme, host, port, đường dẫn và query. Scheme và hostname được chuẩn hóa chữ thường, port mặc định được lược bỏ và fragment của request được bỏ qua.
-- Ngoại lệ URL và domain được ưu tiên. URL ngoài cú pháp SDK hỗ trợ được cho qua. SDK nhận hostname ASCII, gồm IDN đã đổi sang punycode, và IPv4 dạng thập phân chuẩn.
+Package cung cấp `SecureBrowser::static` và `SecureBrowser::shared`. [CMake SDK](secure-browser-sdk/CMakeLists.txt) · [Lệnh build](docs/build-commands.md)
 
 ## Tham chiếu tích hợp CEF
 

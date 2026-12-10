@@ -5,10 +5,40 @@
 ### Added
 
 - Added a Git-backed handoff for Codex IDE and ChatGPT through `PROJECT_CONTEXT.md`, `CHANGELOG.md`, and `docs/task_status.md`. `AGENTS.md` requires these files to be refreshed after each implementation task.
+- Retained the default, sample, and converted EasyList rule data in `secure-browser-client-qt/rules/` for development reference.
+- Implemented AdBlock Load Rule under `src/security_manager/adblock/` in the SDK. Its own CMake project builds a library with a C API for local file or memory rule loading and snapshot counts.
+- Added standalone HTTP(S) request filtering through `sb_adblock_evaluate_request()`, with domain and URL exceptions, resource option matching, and decisions from immutable snapshots.
+- Added the standalone `SecurityManagerAdapter` to own the AdBlock module, manage its enabled state, and dispatch resource decisions through its public C API.
+- Connected CEF resource callbacks to AdBlock, returning `RV_CANCEL` for blocked requests. Hosts can load rules and enable filtering per SDK instance. The Qt client accepts `--adblock-rules`.
+- Added the browser SDK statistics API and wired the Qt AdBlock checkbox and cumulative blocked-request counter to the installed SDK.
+- Added dedicated public headers for the browser and standalone AdBlock APIs to the browser package, with installed static and shared targets for standalone AdBlock.
+
+### Changed
+
+- Set the browser SDK version to `2.0.0` and the shared library SONAME to `libsecure_browser.so.2` for the AdBlock API removal. The Qt client requires major 2.
+- Packaged SDK `2.1.0` with CEF and the additive statistics API. The Qt client requires SDK 2.1 and uses the local rule file next to its executable.
+- Use an unversioned SDK installation and archive name, with stable CMake consumer paths and ABI-major shared-library filenames.
+- Moved the CEF subprocess entry point into the CEF Runtime module and retained the exported helper target.
+- Split the SDK build into SDK Core, CEF Runtime, Browser Manager and CEF Adapter components. The public static and shared SDK targets incorporate the compiled component objects.
+- Centralized public C headers under `secure-browser-sdk/include/`, preserving the AdBlock include spelling and standalone target.
+- Declared the AdBlock parser helpers and loader dispatch in their internal C++ headers for source navigation.
+- Simplified `AdBlockLoader::getStorage()` to read a named snapshot with `std::atomic_load()`.
+- Classify supported URL patterns at load time and count unsupported network patterns as ignored.
+- Build AdBlock as one CMake library target per configuration. The AdBlock test suite has its own CMake entry point under `tests/`.
+
+### Removed
+
+- Removed the AdBlock engine and C API, CEF request interception, Qt controls and rule generation, and the Python and Rust AdBlock demos.
+- Removed the C browser example and its SDK install rule.
+- Removed install/export rules from the AdBlock module build. Source-based consumers link the `secure_browser_adblock` target.
+
+### Fixed
+
+- Restored `CefAdapter::OnPaint()` so the bundled SDK links into the Qt client and delivers BGRA frames and popup coordinates through the existing OSR callback.
 
 ## Implementation baseline
 
-This history is a summary of existing commits. SDK version `1.1.0` is set in the build configuration. [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
+This history is a summary of the SDK 1.x implementation. [Current SDK CMake project](secure-browser-sdk/CMakeLists.txt)
 
 | Commit | Changes |
 | --- | --- |
@@ -16,4 +46,4 @@ This history is a summary of existing commits. SDK version `1.1.0` is set in the
 | `ec3c1ab` | Added the bundled browser SDK package and its C example, plus a standalone Qt client consuming the package through CMake. |
 | `0104902` | Embedded Chromium as a native child window in the earlier Qt browser view. |
 
-The current browser build blockers and verification results are tracked in [docs/task_status.md](docs/task_status.md).
+Browser build and runtime verification are tracked in [docs/task_status.md](docs/task_status.md).

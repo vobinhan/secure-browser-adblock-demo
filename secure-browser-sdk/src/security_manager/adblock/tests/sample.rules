@@ -1,0 +1,9 @@
+! Title: EasyList C++17 Demo
+[Adblock Plus 2.0]
+||doubleclick.net^
+||example.com^
+@@||example.com^
+/banner/ads_popup.js$script,third-party
+@@/banner/safe_script.js$script
+vnexpress.net,dantri.com.vn##.ads-container
+##.global-popup-banner

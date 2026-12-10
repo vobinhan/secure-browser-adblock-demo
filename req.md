@@ -10,7 +10,7 @@ Yeu cau:
 
 | Thành phần | Công nghệ | Vai trò |
 |---|---|---|
-| Programming Language | C++17 cho policy, C++20 cho bản tích hợp CEF | Ngôn ngữ phát triển SDK |
+| Programming Language | C++17 cho SDK core, C++20 cho bản tích hợp CEF | Ngôn ngữ phát triển SDK |
 | Browser Engine | CEF | Nhúng Chromium vào ứng dụng |
 | Browser Core | Chromium | Xử lý HTML, CSS, JavaScript, Network |
 | Giao diện host | Qt 6 hoặc toolkit của ứng dụng | Điều khiển SDK qua C API |
@@ -25,8 +25,8 @@ Cách hoạt động
 3. Ứng dụng yêu cầu SDK tạo Browser.
 4. Khi nhúng cửa sổ con X11, host truyền XID qua `sb_browser_create_child()`. SDK tạo cửa sổ con bằng `CefWindowInfo::SetAsChild()`.
 5. Ứng dụng gọi API để điều khiển Browser.
-6. SDK quản lý request interception và security logic.
-7. CEF hiển thị trang và nhận input trong cửa sổ con. Host gọi C API để điều hướng, bật/tắt AdBlock và đổi kích thước.
+6. SDK quản lý vòng đời browser và chuyển các thao tác host sang CEF.
+7. CEF hiển thị trang và nhận input trong cửa sổ con. Host gọi C API để điều hướng và đổi kích thước.
 
 **Các chế độ hiển thị của SDK**
 
@@ -34,7 +34,7 @@ Cách hoạt động
 - Host dùng cửa sổ riêng gọi `sb_runtime_initialize_windowed()` và `sb_browser_create_window()`.
 - Host dùng OSR gọi `sb_runtime_initialize()` và `sb_browser_create()`. SDK cho host mượn khung hình BGRA qua callback `on_frame`. Host gửi viewport và input qua Public C API.
 
-**Hiện trạng:** `CefAdapter::GetResourceRequestHandler()` tạo `AdBlockRequestHandler`. Khi CEF gọi `OnBeforeResourceLoad()`, handler lấy URL đích và gọi `SecurityManager::getAdBlock().checkRequest(url)`. Host dùng Public C API để bật/tắt AdBlock và đọc bộ đếm. [Luồng AdBlock hiện tại](docs/adblock.md) · [Build và tích hợp SDK](secure-browser-sdk/README.md)
+**Hiện trạng SDK 2.0.** `CefAdapter` xử lý vòng đời browser, render OSR và đăng ký callback tài nguyên cho AdBlock. `ResourceRequestHandler` hỏi `SecurityManagerAdapter` tại `OnBeforeResourceLoad()` và trả `RV_CANCEL` khi AdBlock trả `BLOCK`. Sơ đồ bên dưới thể hiện cả hướng mở rộng cho các policy khác. [SDK](secure-browser-sdk/README.md)
 
 ## Kiến trúc mở rộng các tính năng bảo mật
 

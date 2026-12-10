@@ -1,8 +1,6 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
-#include <secure_browser/adblock.h>
-
 #include <QApplication>
 #include <QCloseEvent>
 #include <QEvent>
@@ -11,15 +9,14 @@
 
 namespace {
 constexpr int RUNTIME_POLL_MS = 10;
-constexpr int STATS_POLL_MS = 200;
+constexpr int ADBLOCK_STATS_POLL_MS = 250;
 constexpr int STARTUP_TIMEOUT_MS = 15000;
 }
 
-MainWindow::MainWindow(sb_sdk_t *sdk, const QUrl &initialUrl)
+MainWindow::MainWindow(sb_sdk_t *sdk, const QUrl &initialUrl, bool hasAdBlockRules)
     : m_sdk(sdk),
       m_initialUrl(initialUrl),
-      m_ui(std::make_unique<Ui::MainWindow>()),
-      m_statsLabel(new QLabel(this)) {
+      m_ui(std::make_unique<Ui::MainWindow>()) {
     m_ui->setupUi(this);
     m_ui->browserView->setAttribute(Qt::WA_NativeWindow);
     m_ui->browserView->setFocusPolicy(Qt::StrongFocus);
@@ -27,9 +24,18 @@ MainWindow::MainWindow(sb_sdk_t *sdk, const QUrl &initialUrl)
     if (initialUrl.scheme() != QStringLiteral("about")) {
         m_ui->addressEdit->setText(initialUrl.toDisplayString());
     }
-    m_ui->statusBar->addPermanentWidget(m_statsLabel);
     m_ui->statusBar->showMessage(tr("Starting Chromium…"));
-    updateStats();
+    m_adBlockCountLabel = new QLabel(this);
+    m_adBlockCountLabel->setObjectName(QStringLiteral("adBlockCountLabel"));
+    m_ui->statusBar->addPermanentWidget(m_adBlockCountLabel);
+    m_ui->adBlockCheckBox->setEnabled(hasAdBlockRules);
+    if (!hasAdBlockRules) {
+        m_ui->adBlockCheckBox->setToolTip(tr("AdBlock rules unavailable"));
+    }
+    refreshAdBlockStats();
+    connect(m_ui->adBlockCheckBox, &QCheckBox::toggled, this, &MainWindow::setAdBlockEnabled);
+    connect(&m_adBlockTimer, &QTimer::timeout, this, &MainWindow::refreshAdBlockStats);
+    m_adBlockTimer.start(ADBLOCK_STATS_POLL_MS);
 
     connect(m_ui->addressEdit, &QLineEdit::returnPressed, this, [this] {
         const auto url = parseAddress(m_ui->addressEdit->text());
@@ -47,28 +53,32 @@ MainWindow::MainWindow(sb_sdk_t *sdk, const QUrl &initialUrl)
             [this] { sb_browser_go_forward(m_sdk, m_browser); });
     connect(m_ui->reloadButton, &QPushButton::clicked, this,
             [this] { sb_browser_reload(m_sdk, m_browser); });
-    connect(m_ui->adblockButton, &QPushButton::toggled, this, [this](bool isEnabled) {
-        if (sb_adblock_set_enabled(m_sdk, isEnabled) != SB_OK) {
-            const QSignalBlocker blocker(m_ui->adblockButton);
-            m_ui->adblockButton->setChecked(!isEnabled);
-            m_ui->statusBar->showMessage(tr("Could not change AdBlock."), 4000);
-            return;
-        }
-        if (isEnabled) {
-            m_ui->adblockButton->setText(tr("AdBlock on"));
-        } else {
-            m_ui->adblockButton->setText(tr("AdBlock off"));
-        }
-        sb_browser_reload(m_sdk, m_browser);
-    });
-
     connect(&m_runtimeTimer, &QTimer::timeout, this, &MainWindow::pollRuntime);
-    connect(&m_statsTimer, &QTimer::timeout, this, &MainWindow::updateStats);
     m_startupTime.start();
     m_runtimeTimer.start(RUNTIME_POLL_MS);
 }
 
 MainWindow::~MainWindow() = default;
+
+void MainWindow::refreshAdBlockStats() {
+    sb_sdk_adblock_stats_t stats{};
+    if (sb_sdk_adblock_get_stats(m_sdk, &stats) == SB_OK) {
+        const QSignalBlocker blocker(m_ui->adBlockCheckBox);
+        m_ui->adBlockCheckBox->setChecked(stats.enabled != 0);
+        m_adBlockCountLabel->setText(tr("Blocked requests: %L1").arg(qulonglong(stats.blocked_requests)));
+    }
+}
+
+void MainWindow::setAdBlockEnabled(bool isEnabled) {
+    if (sb_sdk_adblock_set_enabled(m_sdk, isEnabled) != SB_OK) {
+        refreshAdBlockStats();
+        m_ui->statusBar->showMessage(tr("Could not change AdBlock state."), 4000);
+        return;
+    }
+    if (m_browser && sb_browser_reload(m_sdk, m_browser) != SB_OK) {
+        m_ui->statusBar->showMessage(tr("Could not reload the page."), 4000);
+    }
+}
 
 QUrl MainWindow::parseAddress(QString address) {
     address = address.trimmed();
@@ -143,14 +153,6 @@ void MainWindow::createBrowser() {
     }
     m_ui->navigationBar->setEnabled(true);
     m_ui->statusBar->clearMessage();
-    m_statsTimer.start(STATS_POLL_MS);
-}
-
-void MainWindow::updateStats() {
-    sb_adblock_stats_t stats{};
-    if (sb_adblock_get_stats(m_sdk, &stats) == SB_OK) {
-        m_statsLabel->setText(tr("Blocked: %1   Allowed: %2").arg(stats.blocked).arg(stats.allowed));
-    }
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
@@ -164,8 +166,8 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 
 void MainWindow::beginClose() {
     m_isClosing = true;
-    m_statsTimer.stop();
     m_ui->navigationBar->setEnabled(false);
+    m_adBlockTimer.stop();
     if (m_browser) sb_browser_close(m_sdk, m_browser);
 }
 

@@ -1,5 +1,4 @@
 #include "mainwindow.h"
-#include <secure_browser/adblock.h>
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -29,9 +28,11 @@ int main(int argc, char **argv) {
     parser.addHelpOption();
     const QCommandLineOption urlOption(QStringLiteral("url"), QStringLiteral("Initial HTTP or HTTPS URL"),
                                        QStringLiteral("url"));
-    const QCommandLineOption rulesOption(QStringLiteral("rules"), QStringLiteral("Default AdBlock rules file"),
-                                         QStringLiteral("path"));
-    parser.addOptions({urlOption, rulesOption});
+    const QCommandLineOption adBlockRulesOption(QStringLiteral("adblock-rules"),
+                                                QStringLiteral("Load a local rule file and enable AdBlock"),
+                                                QStringLiteral("path"));
+    parser.addOption(urlOption);
+    parser.addOption(adBlockRulesOption);
     parser.process(app);
 
     QUrl initialUrl;
@@ -52,18 +53,26 @@ int main(int argc, char **argv) {
     }
     const std::unique_ptr<sb_sdk_t, decltype(&sb_sdk_destroy)> sdk(handle, sb_sdk_destroy);
 
-    QString rulesPath;
-    if (parser.isSet(rulesOption)) {
-        rulesPath = parser.value(rulesOption);
-    } else {
-        rulesPath = QApplication::applicationDirPath() + "/easylist.rules";
+    const bool hasCustomRules = parser.isSet(adBlockRulesOption);
+    QString rulesPath = QCoreApplication::applicationDirPath() + QStringLiteral("/adblock.rules");
+    if (hasCustomRules) {
+        rulesPath = parser.value(adBlockRulesOption);
     }
-    const auto rules = QFile::encodeName(rulesPath);
-    uint64_t errorLine = 0;
-    if (const auto status = sb_adblock_load_rules(sdk.get(), rules.constData(), &errorLine); status != SB_OK) {
-        qCritical("Could not load default AdBlock rules from %s (status %d, line %llu).",
-                  rules.constData(), status, static_cast<unsigned long long>(errorLine));
-        return 2;
+    const auto rulesPathUtf8 = rulesPath.toUtf8();
+    const auto rulesStatus = sb_sdk_adblock_load_rules(sdk.get(), rulesPathUtf8.constData());
+    const bool hasAdBlockRules = rulesStatus == SB_OK;
+    if (!hasAdBlockRules) {
+        if (hasCustomRules) {
+            qCritical("Could not load AdBlock rules (%d).", rulesStatus);
+            return 1;
+        }
+        qWarning("Could not load the default AdBlock rules (%d).", rulesStatus);
+    }
+    if (hasCustomRules) {
+        if (const auto status = sb_sdk_adblock_set_enabled(sdk.get(), 1); status != SB_OK) {
+            qCritical("Could not enable AdBlock (%d).", status);
+            return 1;
+        }
     }
 
     QTemporaryDir profile(QDir::tempPath() + "/secure-browser-client-XXXXXX");
@@ -80,7 +89,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    MainWindow window(sdk.get(), initialUrl);
+    MainWindow window(sdk.get(), initialUrl, hasAdBlockRules);
     window.show();
     return app.exec();
 }
