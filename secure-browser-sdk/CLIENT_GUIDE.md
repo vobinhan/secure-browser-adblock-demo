@@ -15,12 +15,12 @@ SDK giữ sandbox của Chromium khi chạy. Nếu Chromium báo lỗi cấu hì
 
 Để dùng AdBlock trong browser, include `<secure_browser/adblock.h>`. Gọi `sb_sdk_adblock_load_rules(sdk, path)` với file rule cục bộ, kiểm tra `SB_OK` rồi gọi `sb_sdk_adblock_set_enabled(sdk, 1)`. Có thể gọi cả hai hàm trước khi khởi tạo CEF. AdBlock mặc định tắt. Gọi `sb_sdk_adblock_set_enabled(sdk, 0)` để tắt lọc trong khi giữ bộ rule.
 
-Gọi `sb_sdk_adblock_get_stats(sdk, &stats)` với `sb_sdk_adblock_stats_t` để lấy trạng thái bật và tổng số request AdBlock đã chặn từ khi tạo SDK. Client có thể đọc định kỳ từ UI. Đổi trạng thái hoặc thay bộ rule giữ số đã đếm.
+Gọi `sb_sdk_adblock_get_request_stats(sdk, &stats)` với `sb_sdk_adblock_request_stats_t` để lấy trạng thái bật và hai bộ đếm `blocked_requests`, `allowed_requests` từ khi tạo SDK. Bộ đếm `allowed_requests` ghi nhận request được phép tiếp tục ở callback CEF, kể cả khi AdBlock tắt. Đổi trạng thái hoặc thay bộ rule giữ số đã đếm. Client đang dùng `sb_sdk_adblock_get_stats()` vẫn có thể đọc trạng thái và số request bị chặn qua kiểu dữ liệu cũ.
 
 ## Link trong ứng dụng riêng
 
 ```cmake
-find_package(SecureBrowser 2.1 CONFIG REQUIRED)
+find_package(SecureBrowser 2.2 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE SecureBrowser::shared)
 ```
 

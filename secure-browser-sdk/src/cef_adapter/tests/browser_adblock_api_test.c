@@ -19,6 +19,11 @@ int main(int argc, char** argv)
     CHECK(sb_sdk_adblock_get_stats(sdk, NULL) == SB_ERROR_ARGUMENT);
     CHECK(sb_sdk_adblock_get_stats(sdk, &stats) == SB_OK);
     CHECK(stats.enabled == 0 && stats.blocked_requests == 0);
+    sb_sdk_adblock_request_stats_t requestStats;
+    CHECK(sb_sdk_adblock_get_request_stats(NULL, &requestStats) == SB_ERROR_ARGUMENT);
+    CHECK(sb_sdk_adblock_get_request_stats(sdk, NULL) == SB_ERROR_ARGUMENT);
+    CHECK(sb_sdk_adblock_get_request_stats(sdk, &requestStats) == SB_OK);
+    CHECK(requestStats.enabled == 0 && requestStats.blocked_requests == 0 && requestStats.allowed_requests == 0);
     CHECK(sb_sdk_adblock_load_rules(NULL, argv[1]) == SB_ERROR_ARGUMENT);
     CHECK(sb_sdk_adblock_load_rules(sdk, NULL) == SB_ERROR_ARGUMENT);
     CHECK(sb_sdk_adblock_load_rules(sdk, argv[1]) == SB_OK);
@@ -32,6 +37,8 @@ int main(int argc, char** argv)
     CHECK(sb_sdk_adblock_set_enabled(sdk, 1) == SB_OK);
     CHECK(sb_sdk_adblock_get_stats(sdk, &stats) == SB_OK);
     CHECK(stats.enabled == 1 && stats.blocked_requests == 0);
+    CHECK(sb_sdk_adblock_get_request_stats(sdk, &requestStats) == SB_OK);
+    CHECK(requestStats.enabled == 1 && requestStats.blocked_requests == 0 && requestStats.allowed_requests == 0);
     CHECK(sb_sdk_adblock_set_enabled(sdk, 0) == SB_OK);
     sb_sdk_destroy(sdk);
     return 0;

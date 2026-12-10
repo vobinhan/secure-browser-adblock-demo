@@ -34,3 +34,14 @@ sb_status_t sb_sdk_adblock_get_stats(const sb_sdk_t* sdk, sb_sdk_adblock_stats_t
     stats->enabled = sdk->m_security->hasEnabledResourcePolicies();
     return SB_OK;
 }
+
+sb_status_t sb_sdk_adblock_get_request_stats(const sb_sdk_t* sdk, sb_sdk_adblock_request_stats_t* stats)
+{
+    if (!sdk || !stats) {
+        return SB_ERROR_ARGUMENT;
+    }
+    stats->blocked_requests = sdk->m_security->getBlockedRequestCount();
+    stats->allowed_requests = sdk->m_security->getAllowedRequestCount();
+    stats->enabled = sdk->m_security->hasEnabledResourcePolicies();
+    return SB_OK;
+}

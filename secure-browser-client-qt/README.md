@@ -1,15 +1,15 @@
 # Secure Browser Qt Client
 
-Project Qt 6 Widgets độc lập. Client dùng gói **Secure Browser SDK 2.1.0 kèm CEF** qua `find_package(SecureBrowser)` và liên kết `SecureBrowser::shared`. Chromium hiển thị trong vùng `browserView` qua API nhúng cửa sổ con X11. Chạy trên Linux x86_64 với X11 hoặc XWayland.
+Project Qt 6 Widgets độc lập. Client dùng gói **Secure Browser SDK 2.2 kèm CEF** qua `find_package(SecureBrowser)` và liên kết `SecureBrowser::shared`. Chromium hiển thị trong vùng `browserView` qua API nhúng cửa sổ con X11. Chạy trên Linux x86_64 với X11 hoặc XWayland.
 
 ## Mở trong Qt Creator
 
-1. Build và cài gói SDK 2.1.0 vào `../stage/secure-browser-sdk-browser-linux-x86_64/` theo các lệnh bên dưới. Nếu cài nơi khác, dùng đường dẫn đó làm `CMAKE_PREFIX_PATH` trong cấu hình CMake.
+1. Build và cài gói SDK vào `../stage/secure-browser-sdk-browser-linux-x86_64/` theo các lệnh bên dưới. Nếu cài nơi khác, dùng đường dẫn đó làm `CMAKE_PREFIX_PATH` trong cấu hình CMake.
 2. Mở `CMakeLists.txt` của client bằng **File → Open File or Project**. Chọn preset **Desktop Qt 6 (CMake preset)** rồi bấm **Configure Project**. Máy cần Qt 6 Widgets, CMake 3.24 trở lên và Ninja.
 3. Mở `ui/mainwindow.ui` ở chế độ **Design**. Form có thanh điều hướng, vùng `browserView` và thanh trạng thái. Giữ các `objectName` khi chỉnh bố cục vì `mainwindow.cpp` dùng chúng để nối tín hiệu Qt với SDK.
 4. Chọn target `secure_browser_qt_client` và bấm **Run** (`Ctrl+R`). Dùng thanh địa chỉ để mở trang web hoặc truyền `--url https://example.com/` trong đối số chạy.
 
-Qt Creator có thể giữ đường dẫn SDK cũ trong cấu hình build của project. CMake kiểm tra phiên bản của gói và cũng tìm SDK 2.1.0 trong `stage/` của repo. Nếu vẫn gặp lỗi `find_package(SecureBrowser 2.1)`, kiểm tra bản SDK đã được cài và kiểm tra `CMAKE_PREFIX_PATH` trong **Projects → Build → CMake** nếu bạn dùng prefix khác.
+Qt Creator có thể giữ đường dẫn SDK cũ trong cấu hình build của project. Nếu gặp lỗi `find_package(SecureBrowser 2.2)`, kiểm tra gói đã được cài lại trong `stage/` hoặc kiểm tra `CMAKE_PREFIX_PATH` trong **Projects → Build → CMake** nếu bạn dùng prefix khác.
 
 ## Build từ terminal
 
@@ -31,7 +31,7 @@ cmake --build --preset desktop
 
 ## Chạy với AdBlock
 
-CMake chép bộ rule cục bộ `rules/easylist.rules` thành `bin/adblock.rules` cạnh executable. Khởi động app, mở trang và dùng ô **AdBlock** trên thanh điều hướng để bật hoặc tắt. Khi đổi trạng thái, app tải lại trang. Thanh trạng thái hiển thị tổng số request đã bị chặn trong phiên.
+CMake chép bộ rule cục bộ `rules/easylist.rules` thành `bin/adblock.rules` cạnh executable. Khởi động app, mở trang và bấm nút **AdBlock ON/OFF** trên thanh điều hướng. Khi đổi trạng thái, app tải lại trang. Thanh trạng thái hiển thị **Blocked requests** và **Allowed requests** tích lũy trong phiên.
 
 Để nạp bộ rule khác và bắt đầu với AdBlock bật, chạy từ thư mục `secure-browser-client-qt`:
 
@@ -41,7 +41,7 @@ CMake chép bộ rule cục bộ `rules/easylist.rules` thành `bin/adblock.rule
   --url https://vnexpress.net/
 ```
 
-Trong Qt Creator, đặt cùng đối số ở **Projects → Run → Command line arguments**. Dùng đường dẫn tuyệt đối tới file rule nếu thư mục chạy khác thư mục client. Chạy bình thường để bắt đầu phiên với AdBlock tắt. Khi tắt, số tích lũy được giữ và các request mới đi qua luồng mặc định.
+Trong Qt Creator, đặt cùng đối số ở **Projects → Run → Command line arguments**. Dùng đường dẫn tuyệt đối tới file rule nếu thư mục chạy khác thư mục client. Chạy bình thường để bắt đầu phiên với AdBlock tắt. Khi tắt, bộ đếm được giữ và các request mới đi qua bộ lọc được cộng vào **Allowed requests**.
 
 ## Sửa lỗi `The SUID sandbox helper binary was found, but is not configured correctly`
 

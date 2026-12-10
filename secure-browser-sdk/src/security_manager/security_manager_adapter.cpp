@@ -77,6 +77,16 @@ std::uint64_t SecurityManagerAdapter::getBlockedRequestCount() const
     return m_blockedRequestCount.load(std::memory_order_relaxed);
 }
 
+std::uint64_t SecurityManagerAdapter::getAllowedRequestCount() const
+{
+    return m_allowedRequestCount.load(std::memory_order_relaxed);
+}
+
+void SecurityManagerAdapter::recordAllowedRequest() const
+{
+    m_allowedRequestCount.fetch_add(1, std::memory_order_relaxed);
+}
+
 ResourceDecision SecurityManagerAdapter::checkResourceRequest(const ResourceRequest& request) const
 {
     if (m_isAdBlockEnabled.load()) {
@@ -90,6 +100,7 @@ ResourceDecision SecurityManagerAdapter::checkResourceRequest(const ResourceRequ
         }
     }
 
+    recordAllowedRequest();
     return ResourceDecision::ALLOW;
 }
 

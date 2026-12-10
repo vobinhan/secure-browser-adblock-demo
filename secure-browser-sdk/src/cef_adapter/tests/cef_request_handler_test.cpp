@@ -33,18 +33,16 @@ int main()
     TEST_CHECK(requestHandler);
 
     bool disableDefaultHandling = false;
-    TEST_CHECK(!requestHandler->GetResourceRequestHandler(
-        nullptr, nullptr, request, false, false, "https://first.example", disableDefaultHandling));
-    TEST_CHECK(!disableDefaultHandling);
-
-    security->setAdBlockEnabled(true);
     const auto resourceHandler = requestHandler->GetResourceRequestHandler(
         nullptr, nullptr, request, false, false, "https://first.example", disableDefaultHandling);
     TEST_CHECK(resourceHandler && !disableDefaultHandling);
 
     request->SetURL("https://blocked.example/ad");
-    security->setAdBlockEnabled(false);
     TEST_CHECK(resourceHandler->OnBeforeResourceLoad(nullptr, nullptr, request, nullptr) == RV_CONTINUE);
+    sb_sdk_adblock_request_stats_t requestStats{};
+    TEST_CHECK(sb_sdk_adblock_get_request_stats(sdk.get(), &requestStats) == SB_OK);
+    TEST_CHECK(requestStats.allowed_requests == 1 && requestStats.blocked_requests == 0 && requestStats.enabled == 0);
+
     security->setAdBlockEnabled(true);
     TEST_CHECK(resourceHandler->OnBeforeResourceLoad(nullptr, nullptr, request, nullptr) == RV_CANCEL);
 
@@ -67,10 +65,14 @@ int main()
     sb_sdk_adblock_stats_t stats{};
     TEST_CHECK(sb_sdk_adblock_get_stats(sdk.get(), &stats) == SB_OK);
     TEST_CHECK(stats.blocked_requests == 3 && stats.enabled == 1);
+    TEST_CHECK(sb_sdk_adblock_get_request_stats(sdk.get(), &requestStats) == SB_OK);
+    TEST_CHECK(requestStats.allowed_requests == 5 && requestStats.blocked_requests == 3 && requestStats.enabled == 1);
     TEST_CHECK(security->loadAdBlockRulesFromText("||blocked.example^\n") == SB_ADBLOCK_OK);
     TEST_CHECK(sb_sdk_adblock_set_enabled(sdk.get(), 0) == SB_OK);
     TEST_CHECK(sb_sdk_adblock_get_stats(sdk.get(), &stats) == SB_OK);
     TEST_CHECK(stats.blocked_requests == 3 && stats.enabled == 0);
+    TEST_CHECK(sb_sdk_adblock_get_request_stats(sdk.get(), &requestStats) == SB_OK);
+    TEST_CHECK(requestStats.allowed_requests == 5 && requestStats.blocked_requests == 3 && requestStats.enabled == 0);
     TEST_CHECK(sb_sdk_adblock_set_enabled(sdk.get(), 1) == SB_OK);
 
     TEST_CHECK(adapter->GetResourceRequestHandler(nullptr, nullptr, request, false, false, {},

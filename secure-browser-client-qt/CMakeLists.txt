@@ -8,7 +8,7 @@ project(SecureBrowserQtClient LANGUAGES CXX)
 find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
 
 # Tìm gói có C API thống kê AdBlock.
-find_package(SecureBrowser 2.1 CONFIG REQUIRED
+find_package(SecureBrowser 2.2 CONFIG REQUIRED
     HINTS "${CMAKE_CURRENT_SOURCE_DIR}/../stage/secure-browser-sdk-browser-linux-x86_64")
 if(NOT SecureBrowser_WITH_BUNDLED_CEF)
     # Client đọc đường dẫn helper và tài nguyên từ package bundled.

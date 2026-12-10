@@ -5,6 +5,7 @@
 #include <QCloseEvent>
 #include <QEvent>
 #include <QLabel>
+#include <QPushButton>
 #include <QSignalBlocker>
 
 namespace {
@@ -28,12 +29,12 @@ MainWindow::MainWindow(sb_sdk_t *sdk, const QUrl &initialUrl, bool hasAdBlockRul
     m_adBlockCountLabel = new QLabel(this);
     m_adBlockCountLabel->setObjectName(QStringLiteral("adBlockCountLabel"));
     m_ui->statusBar->addPermanentWidget(m_adBlockCountLabel);
-    m_ui->adBlockCheckBox->setEnabled(hasAdBlockRules);
+    m_ui->adBlockButton->setEnabled(hasAdBlockRules);
     if (!hasAdBlockRules) {
-        m_ui->adBlockCheckBox->setToolTip(tr("AdBlock rules unavailable"));
+        m_ui->adBlockButton->setToolTip(tr("AdBlock rules unavailable"));
     }
     refreshAdBlockStats();
-    connect(m_ui->adBlockCheckBox, &QCheckBox::toggled, this, &MainWindow::setAdBlockEnabled);
+    connect(m_ui->adBlockButton, &QPushButton::toggled, this, &MainWindow::setAdBlockEnabled);
     connect(&m_adBlockTimer, &QTimer::timeout, this, &MainWindow::refreshAdBlockStats);
     m_adBlockTimer.start(ADBLOCK_STATS_POLL_MS);
 
@@ -61,17 +62,25 @@ MainWindow::MainWindow(sb_sdk_t *sdk, const QUrl &initialUrl, bool hasAdBlockRul
 MainWindow::~MainWindow() = default;
 
 void MainWindow::refreshAdBlockStats() {
-    sb_sdk_adblock_stats_t stats{};
-    if (sb_sdk_adblock_get_stats(m_sdk, &stats) == SB_OK) {
-        const QSignalBlocker blocker(m_ui->adBlockCheckBox);
-        m_ui->adBlockCheckBox->setChecked(stats.enabled != 0);
-        m_adBlockCountLabel->setText(tr("Blocked requests: %L1").arg(qulonglong(stats.blocked_requests)));
+    sb_sdk_adblock_request_stats_t stats{};
+    if (sb_sdk_adblock_get_request_stats(m_sdk, &stats) == SB_OK) {
+        const QSignalBlocker blocker(m_ui->adBlockButton);
+        m_ui->adBlockButton->setChecked(stats.enabled != 0);
+        if (stats.enabled) {
+            m_ui->adBlockButton->setText(tr("AdBlock ON"));
+        } else {
+            m_ui->adBlockButton->setText(tr("AdBlock OFF"));
+        }
+        m_adBlockCountLabel->setText(tr("Blocked requests: %L1 | Allowed requests: %L2")
+                                        .arg(qulonglong(stats.blocked_requests))
+                                        .arg(qulonglong(stats.allowed_requests)));
     }
 }
 
 void MainWindow::setAdBlockEnabled(bool isEnabled) {
-    if (sb_sdk_adblock_set_enabled(m_sdk, isEnabled) != SB_OK) {
-        refreshAdBlockStats();
+    const auto status = sb_sdk_adblock_set_enabled(m_sdk, isEnabled);
+    refreshAdBlockStats();
+    if (status != SB_OK) {
         m_ui->statusBar->showMessage(tr("Could not change AdBlock state."), 4000);
         return;
     }

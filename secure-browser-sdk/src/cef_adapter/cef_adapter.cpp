@@ -1,6 +1,5 @@
 #include "cef_adapter.h"
 #include "resource_request_handler.h"
-#include "security_manager/security_manager_adapter.h"
 
 #include <utility>
 
@@ -14,9 +13,6 @@ CefRefPtr<CefResourceRequestHandler> CefAdapter::GetResourceRequestHandler(
     CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>,
     bool, bool, const CefString& initiator, bool&)
 {
-    if (!m_security->hasEnabledResourcePolicies()) {
-        return nullptr;
-    }
     try {
         return new ResourceRequestHandler(m_security, initiator);
     } catch (...) {

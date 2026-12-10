@@ -5,9 +5,9 @@ This file is the shared handoff for Codex IDE and ChatGPT. Start here, then read
 ## Git snapshot and handoff
 
 - **Reviewed branch** — `main`
-- **Checkout baseline** — `9705724207eed52b8a6e9468986a86dfef021c28` (`Add Git-backed project context handoff`)
-- **Application baseline** — `54abf3320c8d6c0e0a1c55f82868f7b98f462d00`. The SDK 2.1 browser package, AdBlock integration and Qt demo changes are pending in the working tree.
-- **SDK version** — `2.1.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
+- **Checkout baseline** — `c153a61455311540158022f802a2ea5882988eb7` (`Finalize modular browser SDK and AdBlock demo`)
+- **Application baseline** — `c153a61455311540158022f802a2ea5882988eb7`, the source revision reviewed before adding the AdBlock button and dual request counters. The commit containing this update records the implementation and verification.
+- **SDK version** — `2.2.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
 
 The application baseline identifies the last committed source reviewed here. Share the exact Git revision and any pending local changes so both sessions can discuss the same files.
 
@@ -24,7 +24,7 @@ git log -1 --format=%H -- CMakeLists.txt secure-browser-sdk secure-browser-clien
 
 ## Objectives and requirements
 
-- Provide a reusable Chromium-based browser SDK through an opaque C API. Build the SDK independently and let hosts consume its installed static or shared library through `find_package(SecureBrowser 2.1 CONFIG REQUIRED)`.
+- Provide a reusable Chromium-based browser SDK through an opaque C API. Build the SDK independently and let hosts consume its installed static or shared library through `find_package(SecureBrowser 2.2 CONFIG REQUIRED)`.
 - Support an X11 child window, a separate CEF window, and off-screen rendering (OSR). The current Qt 6 client embeds a native X11 child window. The browser build currently targets Linux x86_64.
 - Keep CEF lifecycle and host integration separate from any future feature policies. The requirements document describes extension points for future work. [Project requirements](req.md) · [SDK integration guide](secure-browser-sdk/CLIENT_GUIDE.md)
 
@@ -48,7 +48,7 @@ flowchart LR
 ```
 
 - **Composition.** The browser build of `sb_sdk` owns `CefRuntime`, `BrowserManager` and a per-instance `SecurityManagerAdapter`. The browser wrapper retains its `CefAdapter`. Each request handler holds shared ownership of the security manager so policy remains accessible while the callback is active. [SDK instance](secure-browser-sdk/src/sdk_core/sdk_instance.h) · [Request handler](secure-browser-sdk/src/cef_adapter/resource_request_handler.cpp)
-- **C facade and CEF adapter.** The adapter handles browser lifecycle and OSR callbacks. For enabled AdBlock, it registers a resource handler that applies the security decision in `OnBeforeResourceLoad()`. [Browser API](secure-browser-sdk/include/secure_browser/browser.h) · [Adapter](secure-browser-sdk/src/cef_adapter/cef_adapter.cpp)
+- **C facade and CEF adapter.** The adapter handles browser lifecycle and OSR callbacks. It registers a handler for resources so `OnBeforeResourceLoad()` can count decisions in both AdBlock states. [Browser API](secure-browser-sdk/include/secure_browser/browser.h) · [Adapter](secure-browser-sdk/src/cef_adapter/cef_adapter.cpp)
 - **Lifetime and thread.** Initialize and poll CEF on the same thread. Close the browser, keep polling until it reports closed, release the browser handle, shut down CEF, and destroy the SDK. The X11 parent must stay alive until the browser closes. [Handle contract](secure-browser-sdk/include/secure_browser/secure_browser.h) · [Browser contract](secure-browser-sdk/include/secure_browser/browser.h)
 
 ## Implemented features
@@ -57,8 +57,8 @@ flowchart LR
 | --- | --- |
 | Core C API | Create and destroy an opaque SDK instance and report its version. `sb_sdk_create(NULL, &sdk)` is the normal entry point. |
 | Browser C API | Initialize and poll CEF, create a browser in one of three modes, navigate, resize, focus, forward OSR input, and close/release. |
-| AdBlock | Load local rules, toggle filtering and read per-instance blocked-request statistics through the browser C API. CEF cancels blocked requests before resource loading. |
-| Qt 6 client | Navigation, embedded Chromium, an AdBlock checkbox and a session counter in the status bar. Toggling reloads the page. The build copies the default local rule file next to the executable. |
+| AdBlock | Load local rules, toggle filtering and read per-instance blocked and allowed counts through the browser C API. CEF cancels blocked requests before resource loading. |
+| Qt 6 client | Navigation, embedded Chromium, an AdBlock ON/OFF button and both cumulative counters in the status bar. Toggling reloads the page. The build copies the default local rule file next to the executable. |
 | Packaging | Static and shared SDK targets, a core-only build, and a browser package that can bundle CEF runtime and resources. |
 
 ## Standalone AdBlock and compatibility
@@ -69,11 +69,11 @@ The C++17 AdBlock module under `secure-browser-sdk/src/security_manager/adblock/
 
 `sb_adblock_evaluate_request()` extracts the HTTP(S) hostname, acquires one snapshot and calls `AdBlockMatcher::shouldBlock()`. Matching order is domain exception → URL exception → blocked domain → blocked URL. Domain lookups respect subdomain boundaries. URL patterns support case-sensitive substrings and host anchors with all required option bits present. The parser skips unsupported wildcard and regex filters. CSS selectors remain available in the snapshot for later integration. [Matcher](secure-browser-sdk/src/security_manager/adblock/rule_matcher.cpp)
 
-The browser SDK 2.1 has SONAME `libsecure_browser.so.2`. Its installed `<secure_browser/adblock.h>` exposes `sb_sdk_adblock_load_rules()`, `sb_sdk_adblock_set_enabled()` and `sb_sdk_adblock_get_stats()`. `<secure_browser/browser.h>` still includes these declarations. The atomic count increases only for block decisions and is cumulative for the SDK instance. The package also installs the standalone header `<secure_browser_adblock/adblock.h>` and the `SecureBrowser::adblock_static` and `SecureBrowser::adblock_shared` targets. The standalone API uses its own opaque handle. [Browser AdBlock C header](secure-browser-sdk/include/secure_browser/adblock.h) · [Standalone AdBlock C header](secure-browser-sdk/include/secure_browser_adblock/adblock.h)
+The browser SDK 2.2 has SONAME `libsecure_browser.so.2`. It adds `sb_sdk_adblock_get_request_stats()` to `<secure_browser/adblock.h>` for both request counts and the toggle state. The earlier `sb_sdk_adblock_get_stats()` keeps its ABI. Load and toggle functions use the same header, which is also included by `<secure_browser/browser.h>`. Counts accumulate per SDK instance across navigation, toggles and rule reloads. The package also installs the standalone header `<secure_browser_adblock/adblock.h>` and the `SecureBrowser::adblock_static` and `SecureBrowser::adblock_shared` targets. The standalone API uses its own opaque handle. [Browser AdBlock C header](secure-browser-sdk/include/secure_browser/adblock.h) · [Standalone AdBlock C header](secure-browser-sdk/include/secure_browser_adblock/adblock.h)
 
 ## Security manager adapter
 
-`SecurityManagerAdapter` owns one AdBlock handle using RAII and dispatches resource checks through the module's C API. AdBlock starts disabled. The CEF handler maps URL, resource type, and party context before calling `checkResourceRequest()`. Party context uses `Sec-Fetch-Site` when available, with a same-origin fallback and an unknown state for ambiguous requests. CEF receives `RV_CANCEL` for a block decision and `RV_CONTINUE` otherwise. Additional resource policies belong in `checkResourceRequest()` after the AdBlock check. [Adapter header](secure-browser-sdk/src/security_manager/security_manager_adapter.h) · [CEF callback](secure-browser-sdk/src/cef_adapter/resource_request_handler.cpp)
+`SecurityManagerAdapter` owns one AdBlock handle using RAII and dispatches resource checks through the module's C API. AdBlock starts disabled. The CEF handler fast-paths observed requests to Allowed while filtering is off. With filtering on, the handler maps URL, resource type and party context before calling `checkResourceRequest()`. Party context uses `Sec-Fetch-Site` when available, with a same-origin fallback and an unknown state for ambiguous requests. CEF receives `RV_CANCEL` for block and `RV_CONTINUE` for allow. The counters report decisions at the resource callback. Additional resource policies belong in `checkResourceRequest()` after the AdBlock check. [Adapter header](secure-browser-sdk/src/security_manager/security_manager_adapter.h) · [CEF callback](secure-browser-sdk/src/cef_adapter/resource_request_handler.cpp)
 
 ## Source layout
 
@@ -119,4 +119,4 @@ Build the adapter by configuring `secure-browser-sdk/src/security_manager` into 
 ## Known limitations and next steps
 
 - CEF browser builds target Linux x86_64. The SDK supports one browser per instance and a single CEF initialization attempt per process after configuration validation.
-- The SDK 2.1 package, request callback, statistics API and Qt controls passed offline checks. Xvfb could not bind its X11 socket during the live demo attempt. Full browser navigation, request cancellation on the network and shutdown verification require a supported desktop environment. CSS selectors remain stored for future page integration. [Pending tasks](docs/task_status.md) · [AdBlock design](adblock.md)
+- The installed SDK 2.2 passed the callback and C API tests, and the Qt button and both status counts passed an offscreen check. The live Qt run failed to connect to the Xvfb display before initializing Chromium. Full browser navigation, request cancellation on the network and shutdown verification require a supported desktop environment. CSS selectors remain stored for future page integration. [Pending tasks](docs/task_status.md) · [AdBlock design](adblock.md)

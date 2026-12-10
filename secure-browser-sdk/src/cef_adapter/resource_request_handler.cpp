@@ -55,6 +55,10 @@ CefResourceRequestHandler::ReturnValue ResourceRequestHandler::OnBeforeResourceL
     if (!request) {
         return RV_CONTINUE;
     }
+    if (!m_security->hasEnabledResourcePolicies()) {
+        m_security->recordAllowedRequest();
+        return RV_CONTINUE;
+    }
 
     try {
         const auto cefUrl = request->GetURL();
@@ -67,6 +71,7 @@ CefResourceRequestHandler::ReturnValue ResourceRequestHandler::OnBeforeResourceL
         }
     } catch (...) {
         // Keep default loading when request adaptation fails.
+        m_security->recordAllowedRequest();
     }
     return RV_CONTINUE;
 }

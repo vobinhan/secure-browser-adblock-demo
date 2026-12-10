@@ -1,9 +1,10 @@
 # Task status
 
-**Reviewed checkout** — `main` at `9705724207eed52b8a6e9468986a86dfef021c28`, the baseline for the pending SDK package and Qt AdBlock demo changes. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
+**Reviewed checkout** — `main` at `c153a61455311540158022f802a2ea5882988eb7`, the baseline before the Qt AdBlock button and request-counter changes recorded in this update. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
 
 ## Completed
 
+- Replaced the AdBlock checkbox with an ON/OFF button and wired both cumulative status-bar counts to the installed SDK 2.2. The C API addition preserves the previous statistics ABI. CEF resource callbacks count requests that continue while AdBlock is off.
 - Implemented section 1 of `adblock.md` in `secure-browser-sdk/src/security_manager/adblock/`. The module parses rules, atomically publishes immutable snapshots, and provides a standalone C API to load rules and read counts. It builds from its own CMake entry point. [Module build and API](../secure-browser-sdk/src/security_manager/adblock/README.md)
 - Implemented the request matcher from section 2 of `adblock.md`. The standalone C API takes an HTTP(S) URL and option bits, then decides allow or block using one active snapshot and the documented exception precedence.
 - Simplified the module build to one `secure_browser_adblock` target per configuration. Moved test targets into `adblock/tests/CMakeLists.txt`. Module consumers link the target through `add_subdirectory()`.
@@ -25,6 +26,7 @@
 
 | Check | Result |
 | --- | --- |
+| Qt toggle and both request counts | Rebuilt and reinstalled the bundled SDK via `cmake --build build/sdk --parallel 6` and `./scripts/install-sdk.sh`. The freshly installed package passed 5/5 with `ctest --test-dir build/sdk-request-count-tests --output-on-failure`, including both C linkages, decisions in both toggle states, exceptions and count retention. The source-based security manager test passed 1/1. The Qt desktop preset built against the fresh package and `ldd -r` resolved all symbols. An offscreen Qt check against the same package verified the button text and both nonzero counts across toggles. The refreshed SDK archive passed SHA-256 verification. |
 | Stable SDK package name | Rebuilt and installed the SDK into `stage/secure-browser-sdk-browser-linux-x86_64/`. The installer reports the path. ELF verification confirmed the existing SDK and AdBlock ABI SONAMEs. The installed SDK passed 5/5 tests, and Qt reconfigured from its desktop preset, linked, and resolved SDK and CEF libraries in the new prefix. |
 | Staged AdBlock C APIs | The updated SDK 2.1.0 prefix contains both AdBlock headers and both standalone libraries. The installed-package suite passed 5/5 covering both C APIs with static and shared linkage and the CEF request callback. Both standalone clients loaded 46,978 local domain rules. A C11 check compiled the two AdBlock headers and `browser.h` together. The Qt demo rebuilt against the refreshed package. |
 | SDK 2.1 package and demo | The Release browser SDK and its core-only configuration built. The archive checksum and manifest passed. The updated callback and C API suite passed 3/3 against newly installed static and shared SDK 2.1. `cmake --preset desktop` and the Qt build passed, with `ldd -r` resolving the installed SDK and CEF. An offscreen Qt check used the real SDK archive from the installed package and verified the checkbox, the displayed nonzero count, and the preserved count across toggles. |
@@ -40,12 +42,12 @@
 | SDK core | Fresh root and direct SDK builds passed with `SB_BUILD_BROWSER=OFF`. Two C consumers compiled against the newly installed core package and passed the static and shared C API checks. The 3 exported C symbols match the pre-split build. |
 | Bundled browser SDK | Build and install passed with `SB_BUILD_BROWSER=ON`, `SB_BUNDLE_CEF=ON` and `-Wl,--no-undefined`. All four module archives built explicitly. Two independent C consumers passed against the freshly installed static and shared SDK. The 24 exported C symbols match the pre-split build. The public static archive contains the objects for all four modules. |
 | Qt client and CEF adapter | Fresh Qt build linked against the new bundled package and `ldd -r` found no unresolved symbols. A direct check using the newly built CEF Adapter archive verified default request handling, OSR view and popup frame delivery, and the close callback. |
-| Live browser runtime | The Qt SDK 2.1 smoke attempt failed before Chromium initialized because Xvfb could not bind its X11 socket. An earlier OSR smoke attempt hit a Chromium sandbox permission error. Live page request cancellation and shutdown remain to be checked in a supported desktop environment. |
+| Live browser runtime | With the freshly installed SDK 2.2, the Qt smoke attempt failed before Chromium initialized because Qt could not connect to the Xvfb display. An earlier OSR attempt hit a Chromium sandbox permission error. Live page request cancellation and shutdown remain to be checked in a supported desktop environment. |
 
 ## Pending implementation
 
 | Priority | Task | Completion evidence |
 | --- | --- | --- |
-| Next AdBlock check | Run the Qt client on a supported desktop with a page containing an allowed and a blocked resource. Toggle AdBlock through the checkbox. | Compare server logs and the Qt counter while toggling. Verify allowed resources still load and the counter increases only when AdBlock cancels requests. |
+| Next AdBlock check | Run the Qt client on a supported desktop with a page containing an allowed and a blocked resource. Toggle AdBlock with the ON/OFF button. | Compare server logs with both counters. Verify the matching resource is canceled while AdBlock is on and is counted as allowed while AdBlock is off. |
 | Next | Exercise Qt navigation and shutdown with the new package. Smoke-test separate-window and OSR modes with appropriate hosts. [Build instructions](build-commands.md) | Record which browser modes ran and any missing display or CEF runtime dependencies. |
 | Future scope | Validate platforms beyond the current Linux x86_64 browser build. Specify future security policies separately. [Requirements](../req.md) | Record tested platforms and verify each added feature through the intended SDK and browser entry points. |

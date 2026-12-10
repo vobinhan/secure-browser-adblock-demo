@@ -12,11 +12,13 @@
 - Connected CEF resource callbacks to AdBlock, returning `RV_CANCEL` for blocked requests. Hosts can load rules and enable filtering per SDK instance. The Qt client accepts `--adblock-rules`.
 - Added the browser SDK statistics API and wired the Qt AdBlock checkbox and cumulative blocked-request counter to the installed SDK.
 - Added dedicated public headers for the browser and standalone AdBlock APIs to the browser package, with installed static and shared targets for standalone AdBlock.
+- Added `sb_sdk_adblock_get_request_stats()` in SDK 2.2 for cumulative blocked and allowed request counts, including requests that continue while filtering is off. The original statistics API remains binary-compatible.
 
 ### Changed
 
 - Set the browser SDK version to `2.0.0` and the shared library SONAME to `libsecure_browser.so.2` for the AdBlock API removal. The Qt client requires major 2.
-- Packaged SDK `2.1.0` with CEF and the additive statistics API. The Qt client requires SDK 2.1 and uses the local rule file next to its executable.
+- Packaged SDK `2.1.0` with CEF and the initial statistics API. The Qt client uses the local rule file next to its executable.
+- Replaced the Qt AdBlock checkbox with an ON/OFF button and added the allowed-request count to the status bar. The Qt client now requires SDK 2.2.
 - Use an unversioned SDK installation and archive name, with stable CMake consumer paths and ABI-major shared-library filenames.
 - Moved the CEF subprocess entry point into the CEF Runtime module and retained the exported helper target.
 - Split the SDK build into SDK Core, CEF Runtime, Browser Manager and CEF Adapter components. The public static and shared SDK targets incorporate the compiled component objects.

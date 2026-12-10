@@ -24,6 +24,17 @@ typedef struct {
    instance. Loading rules or toggling AdBlock does not reset the count. */
 SB_API sb_status_t sb_sdk_adblock_get_stats(const sb_sdk_t*, sb_sdk_adblock_stats_t* stats);
 
+typedef struct {
+    uint64_t blocked_requests;
+    uint64_t allowed_requests;
+    int enabled;
+} sb_sdk_adblock_request_stats_t;
+
+/* Read cumulative resource decisions for this SDK instance. Allowed includes
+   requests that continue with AdBlock disabled. These counters report filtering
+   decisions, independent of whether a resource finishes loading. */
+SB_API sb_status_t sb_sdk_adblock_get_request_stats(const sb_sdk_t*, sb_sdk_adblock_request_stats_t* stats);
+
 #ifdef __cplusplus
 }
 #endif

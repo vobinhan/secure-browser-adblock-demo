@@ -46,12 +46,15 @@ public:
 
     bool hasEnabledResourcePolicies() const;
     std::uint64_t getBlockedRequestCount() const;
+    std::uint64_t getAllowedRequestCount() const;
+    void recordAllowedRequest() const;
     ResourceDecision checkResourceRequest(const ResourceRequest& request) const;
 
 private:
     std::unique_ptr<sb_adblock_t, decltype(&sb_adblock_destroy)> m_adBlock{nullptr, sb_adblock_destroy};
     std::atomic<bool> m_isAdBlockEnabled{false};
     mutable std::atomic<std::uint64_t> m_blockedRequestCount{0};
+    mutable std::atomic<std::uint64_t> m_allowedRequestCount{0};
 };
 
 } // namespace sb

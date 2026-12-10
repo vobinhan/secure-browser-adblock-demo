@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 # Khai báo tên, phiên bản SDK và hai ngôn ngữ dùng khi build.
-project(SecureBrowserSDK VERSION 2.1.0 LANGUAGES C CXX)
+project(SecureBrowserSDK VERSION 2.2.0 LANGUAGES C CXX)
 
 # Lấy các đường dẫn cài đặt như CMAKE_INSTALL_LIBDIR và CMAKE_INSTALL_BINDIR.
 include(GNUInstallDirs)

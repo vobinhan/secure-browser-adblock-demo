@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(SecureBrowserRequestTests LANGUAGES C CXX)
 
-find_package(SecureBrowser 2.1 CONFIG REQUIRED)
+find_package(SecureBrowser 2.2 CONFIG REQUIRED)
 if(NOT SecureBrowser_WITH_BROWSER)
     message(FATAL_ERROR "The request tests require the browser SDK package.")
 endif()

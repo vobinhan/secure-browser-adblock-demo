@@ -1,8 +1,8 @@
 # Secure Browser SDK
 
-SDK 2.1 cung cấp C API cho browser CEF. `sb_sdk` sở hữu `CefRuntime` và `BrowserManager`. Host có thể nhúng cửa sổ con X11, mở cửa sổ CEF riêng hoặc dùng OSR để nhận khung hình BGRA. [Kiến trúc](../req.md)
+SDK 2.2 cung cấp C API cho browser CEF. `sb_sdk` sở hữu `CefRuntime` và `BrowserManager`. Host có thể nhúng cửa sổ con X11, mở cửa sổ CEF riêng hoặc dùng OSR để nhận khung hình BGRA. [Kiến trúc](../req.md)
 
-SDK 2.1 dùng SONAME `libsecure_browser.so.2`. Client đang dùng API AdBlock của bản 1.x cần dùng thư viện major 1 cho đến khi chuyển sang API browser của bản 2.0. [Thay đổi phiên bản](../CHANGELOG.md)
+SDK 2.2 dùng SONAME `libsecure_browser.so.2`. Client đang dùng API AdBlock của bản 1.x cần dùng thư viện major 1 cho đến khi chuyển sang API browser của bản 2.0. [Thay đổi phiên bản](../CHANGELOG.md)
 
 ## Build và cài đặt
 
@@ -39,7 +39,7 @@ cmake -S secure-browser-sdk -B build/sdk-core -G Ninja \
 cmake --build build/sdk-core
 ```
 
-Ứng dụng độc lập tìm gói bằng `find_package(SecureBrowser 2.1 CONFIG REQUIRED)` và liên kết `SecureBrowser::static` hoặc `SecureBrowser::shared`. Đưa prefix cài SDK vào `CMAKE_PREFIX_PATH`. Với bản build `SB_BUNDLE_CEF=OFF`, giữ đúng bản CEF đã dùng khi build hoặc cấu hình `CEF_ROOT` tới bản tương thích. Target CMake của gói browser đưa `libcef.so` vào dependencies của executable khi link. Với host tải SDK động sau lúc khởi động, thư viện CEF trên Linux cần được nạp trước libc, ví dụ bằng `LD_PRELOAD` trỏ tới đúng `libcef.so`. [Chromium Linux close interposer](https://chromium.googlesource.com/chromium/src/+/HEAD/base/files/scoped_file_linux.cc)
+Ứng dụng độc lập tìm gói bằng `find_package(SecureBrowser 2.2 CONFIG REQUIRED)` và liên kết `SecureBrowser::static` hoặc `SecureBrowser::shared`. Đưa prefix cài SDK vào `CMAKE_PREFIX_PATH`. Với bản build `SB_BUNDLE_CEF=OFF`, giữ đúng bản CEF đã dùng khi build hoặc cấu hình `CEF_ROOT` tới bản tương thích. Target CMake của gói browser đưa `libcef.so` vào dependencies của executable khi link. Với host tải SDK động sau lúc khởi động, thư viện CEF trên Linux cần được nạp trước libc, ví dụ bằng `LD_PRELOAD` trỏ tới đúng `libcef.so`. [Chromium Linux close interposer](https://chromium.googlesource.com/chromium/src/+/HEAD/base/files/scoped_file_linux.cc)
 
 ## CEF subprocess
 
