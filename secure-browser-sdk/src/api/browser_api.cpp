@@ -196,6 +196,13 @@ sb_status_t sb_browser_reload(sb_sdk_t* sdk, sb_browser_t* browser) {
     return withBrowser(sdk, browser, [](CefBrowser& active) { active.ReloadIgnoreCache(); });
 }
 
+sb_status_t sb_browser_set_address_callback(sb_sdk_t* sdk, sb_browser_t* browser,
+                                            sb_on_address_change_fn callback, void* userData) {
+    return withBrowser(sdk, browser, [browser, callback, userData](CefBrowser&) {
+        browser->m_adapter->setAddressCallback(callback, userData);
+    });
+}
+
 sb_status_t sb_browser_resize(sb_sdk_t* sdk, sb_browser_t* browser, const sb_viewport_t* viewport) {
     if (!isValidViewport(viewport)) return SB_ERROR_ARGUMENT;
     if (sdk && sdk->m_runtime.getMode() != sb::RuntimeMode::OffScreen) return SB_ERROR_STATE;

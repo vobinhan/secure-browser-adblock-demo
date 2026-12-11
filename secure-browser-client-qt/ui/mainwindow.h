@@ -27,7 +27,9 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    static void onAddressChange(const char *url, void *userData);
     QSize getViewportPixels() const;
+    void setNavigationIcons();
     void pollRuntime();
     void refreshAdBlockStats();
     void setAdBlockEnabled(bool isEnabled);
@@ -37,6 +39,7 @@ private:
 
     sb_sdk_t *const m_sdk;
     const QUrl m_initialUrl;
+    QString m_pageAddress;
     const std::unique_ptr<Ui::MainWindow> m_ui;
     QElapsedTimer m_startupTime;
     QTimer m_runtimeTimer;

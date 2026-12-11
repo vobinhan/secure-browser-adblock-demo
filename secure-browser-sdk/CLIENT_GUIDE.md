@@ -20,7 +20,7 @@ Gọi `sb_sdk_adblock_get_request_stats(sdk, &stats)` với `sb_sdk_adblock_requ
 ## Link trong ứng dụng riêng
 
 ```cmake
-find_package(SecureBrowser 2.2 CONFIG REQUIRED)
+find_package(SecureBrowser 2.3 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE SecureBrowser::shared)
 ```
 
@@ -42,7 +42,7 @@ Include `<secure_browser_adblock/adblock.h>` để tạo handle riêng qua `sb_a
 | Nhúng X11 | `sb_runtime_initialize_x11()` | `sb_browser_create_child()` với XID của cửa sổ cha |
 | OSR | `sb_runtime_initialize()` | `sb_browser_create()` với viewport và callback frame |
 
-4. Gọi `sb_browser_navigate()` để điều hướng hoặc `sb_browser_reload()` để tải lại trang hiện tại.
+4. Sau khi tạo browser, gọi `sb_browser_set_address_callback()` nếu host cần đồng bộ thanh địa chỉ với URL trang chính. Callback chạy trên thread UI và cho mượn URL UTF-8 trong thời gian gọi. Gọi `sb_browser_navigate()` để điều hướng hoặc `sb_browser_reload()` để tải lại trang hiện tại.
 5. Khi kết thúc, gọi `sb_browser_close()` hoặc đóng cửa sổ CEF. Tiếp tục poll đến khi `sb_browser_is_closed()` báo đã đóng. Sau đó gọi `sb_browser_release()`, `sb_runtime_shutdown()` và `sb_sdk_destroy()` theo thứ tự.
 
 Với OSR, sao chép buffer BGRA trong callback nếu cần giữ dữ liệu để vẽ sau. Với X11, giữ cửa sổ cha còn sống đến khi browser đã đóng. Xem hợp đồng trong `include/secure_browser/browser.h`. Thông tin bản CEF và giấy phép nằm trong `share/SecureBrowser/cef/`.

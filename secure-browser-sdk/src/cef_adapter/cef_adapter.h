@@ -4,6 +4,7 @@
 #include "include/cef_client.h"
 
 #include <memory>
+#include <string>
 
 namespace sb {
 
@@ -11,12 +12,14 @@ class SecurityManagerAdapter;
 
 class CefAdapter final : public CefClient,
                          public CefLifeSpanHandler,
+                         public CefDisplayHandler,
                          public CefRequestHandler,
                          public CefRenderHandler {
 public:
     CefAdapter(const sb_browser_config_t& config, std::shared_ptr<SecurityManagerAdapter> security);
 
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
+    CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
     CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
     CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
         CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request,
@@ -31,6 +34,7 @@ public:
 
     void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
     void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
+    void OnAddressChange(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, const CefString& url) override;
     bool OnBeforePopup(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, int, const CefString&,
                        const CefString&, CefLifeSpanHandler::WindowOpenDisposition, bool,
                        const CefPopupFeatures&, CefWindowInfo&, CefRefPtr<CefClient>&,
@@ -44,18 +48,23 @@ public:
                  const void* buffer, int width, int height) override;
 
     CefRefPtr<CefBrowser> getActiveBrowser() const;
+    void setAddressCallback(sb_on_address_change_fn callback, void* userData);
     void setViewport(const sb_viewport_t& viewport);
     void close();
     bool isClosed() const;
 
 private:
     void emitFrame(const sb_frame_t& frame);
+    void emitAddressChange() const noexcept;
 
     const std::shared_ptr<SecurityManagerAdapter> m_security;
     sb_viewport_t m_viewport;
     const sb_on_frame_fn m_onFrame;
     void* const m_userData;
     CefRefPtr<CefBrowser> m_browser;
+    std::string m_address;
+    sb_on_address_change_fn m_onAddressChange = nullptr;
+    void* m_addressUserData = nullptr;
     CefPoint m_popupOrigin;
     bool m_isClosing = false;
     bool m_isClosed = false;

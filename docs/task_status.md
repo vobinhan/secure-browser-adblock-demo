@@ -1,9 +1,11 @@
 # Task status
 
-**Reviewed checkout** — `main` at `7c22774c49984898bb04a529b04167f45f180966`, the baseline before the eClick rule update recorded here. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
+**Reviewed checkout** — `main` at `dced1ec0a4edb0c9578bc98e511901185a0d8c7c`, the baseline before the navigation icons, AdBlock switch and address-bar synchronization recorded here. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
 
 ## Completed
 
+- Synchronized the Qt address bar through the SDK 2.3 main-frame address callback. Frame changes from browser history, link clicks and redirects use the same path. Qt preserves an address draft while the field is being edited.
+- Replaced text navigation buttons with monochrome arrows drawn in Qt and the AdBlock button with a labeled switch. Navigation buttons use the theme colors and show no border at rest. The switch uses the existing SDK toggle and updates both request counters.
 - Added `block-domain scdn.eclick.vn` to the shipped EasyList snapshot and the smaller local rule file. The Qt app loads the copied rule file at startup. Toggling AdBlock already calls the browser API that reloads with `ReloadIgnoreCache()`.
 - Replaced the AdBlock checkbox with an ON/OFF button and wired both cumulative status-bar counts to the installed SDK 2.2. The C API addition preserves the previous statistics ABI. CEF resource callbacks count requests that continue while AdBlock is off.
 - Implemented section 1 of `adblock.md` in `secure-browser-sdk/src/security_manager/adblock/`. The module parses rules, atomically publishes immutable snapshots, and provides a standalone C API to load rules and read counts. It builds from its own CMake entry point. [Module build and API](../secure-browser-sdk/src/security_manager/adblock/README.md)
@@ -27,6 +29,8 @@
 
 | Check | Result |
 | --- | --- |
+| Address bar and browser history | Rebuilt and reinstalled the SDK 2.3 package and verified the archive checksum. `ctest --test-dir build/sdk-address-tests --output-on-failure` passed 6/6, including the main-frame callback regression for initial replay, navigation events, subframes, unregister and close. Qt rebuilt and linked against that package. The offscreen check verified A → B → Back → A → Forward → B with simulated browser callbacks, then verified a redirect received while editing the address. The live Qt run could not connect to the Xvfb display. |
+| Qt navigation icons and AdBlock switch | Built with the desktop preset against the existing installed SDK 2.2. `ldd -r` resolved all symbols. Offscreen checks at 1× and 2× verified the three monochrome icons, tooltips, accessible names, mouse and Space toggles, both counter values, and a disabled switch when rules are unavailable. The existing SDK package suite passed 5/5 during the switch update. The live Qt smoke attempt stopped before Chromium startup because Qt could not connect to the Xvfb display. |
 | eClick default rule | Reproduced `ALLOW` for `https://scdn.eclick.vn/delivery/dfp/prebid.js` before the change. The updated file staged by the Qt desktop preset returns `BLOCK` for that URL and existing eClick fixtures and `ALLOW` for the publisher URL. Both standalone C API linkages passed against the existing installed SDK, and the package suite passed 5/5. The live Qt run again failed to connect to the Xvfb display. |
 | Qt toggle and both request counts | Rebuilt and reinstalled the bundled SDK via `cmake --build build/sdk --parallel 6` and `./scripts/install-sdk.sh`. The freshly installed package passed 5/5 with `ctest --test-dir build/sdk-request-count-tests --output-on-failure`, including both C linkages, decisions in both toggle states, exceptions and count retention. The source-based security manager test passed 1/1. The Qt desktop preset built against the fresh package and `ldd -r` resolved all symbols. An offscreen Qt check against the same package verified the button text and both nonzero counts across toggles. The refreshed SDK archive passed SHA-256 verification. |
 | Stable SDK package name | Rebuilt and installed the SDK into `stage/secure-browser-sdk-browser-linux-x86_64/`. The installer reports the path. ELF verification confirmed the existing SDK and AdBlock ABI SONAMEs. The installed SDK passed 5/5 tests, and Qt reconfigured from its desktop preset, linked, and resolved SDK and CEF libraries in the new prefix. |
@@ -50,6 +54,7 @@
 
 | Priority | Task | Completion evidence |
 | --- | --- | --- |
-| Next AdBlock check | Run the Qt client on a supported desktop with a page containing an allowed and a blocked resource. Toggle AdBlock with the ON/OFF button. | Compare server logs with both counters. Verify the matching resource is canceled while AdBlock is on and is counted as allowed while AdBlock is off. |
+| Next address check | On a supported desktop, open two pages, click Back and Forward, then open a URL that redirects. | Verify the Qt address field matches each page after Chromium updates the main frame. |
+| Next AdBlock check | Run the Qt client on a supported desktop with a page containing an allowed and a blocked resource. Toggle AdBlock with the switch. | Compare server logs with both counters. Verify the matching resource is canceled while AdBlock is on and is counted as allowed while AdBlock is off. |
 | Next | Exercise Qt navigation and shutdown with the new package. Smoke-test separate-window and OSR modes with appropriate hosts. [Build instructions](build-commands.md) | Record which browser modes ran and any missing display or CEF runtime dependencies. |
 | Future scope | Validate platforms beyond the current Linux x86_64 browser build. Specify future security policies separately. [Requirements](../req.md) | Record tested platforms and verify each added feature through the intended SDK and browser entry points. |

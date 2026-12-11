@@ -5,9 +5,9 @@ This file is the shared handoff for Codex IDE and ChatGPT. Start here, then read
 ## Git snapshot and handoff
 
 - **Reviewed branch** — `main`
-- **Checkout baseline** — `7c22774c49984898bb04a529b04167f45f180966` (`Show AdBlock toggle and request counts in Qt`)
-- **Application baseline** — `7c22774c49984898bb04a529b04167f45f180966`, the source revision reviewed before adding the eClick rule and its regression coverage.
-- **SDK version** — `2.2.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
+- **Checkout baseline** — `dced1ec0a4edb0c9578bc98e511901185a0d8c7c` (`Block eClick ad delivery host in default rules`)
+- **Application baseline** — `dced1ec0a4edb0c9578bc98e511901185a0d8c7c`, the source revision reviewed before the navigation icons, AdBlock switch and address-bar synchronization.
+- **SDK version** — `2.3.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
 
 The application baseline identifies the last committed source reviewed here. Share the exact Git revision and any pending local changes so both sessions can discuss the same files.
 
@@ -24,7 +24,7 @@ git log -1 --format=%H -- CMakeLists.txt secure-browser-sdk secure-browser-clien
 
 ## Objectives and requirements
 
-- Provide a reusable Chromium-based browser SDK through an opaque C API. Build the SDK independently and let hosts consume its installed static or shared library through `find_package(SecureBrowser 2.2 CONFIG REQUIRED)`.
+- Provide a reusable Chromium-based browser SDK through an opaque C API. Build the SDK independently and let hosts consume its installed static or shared library through `find_package(SecureBrowser 2.3 CONFIG REQUIRED)`.
 - Support an X11 child window, a separate CEF window, and off-screen rendering (OSR). The current Qt 6 client embeds a native X11 child window. The browser build currently targets Linux x86_64.
 - Keep CEF lifecycle and host integration separate from any future feature policies. The requirements document describes extension points for future work. [Project requirements](req.md) · [SDK integration guide](secure-browser-sdk/CLIENT_GUIDE.md)
 
@@ -56,9 +56,9 @@ flowchart LR
 | Area | Current implementation |
 | --- | --- |
 | Core C API | Create and destroy an opaque SDK instance and report its version. `sb_sdk_create(NULL, &sdk)` is the normal entry point. |
-| Browser C API | Initialize and poll CEF, create a browser in one of three modes, navigate, resize, focus, forward OSR input, and close/release. |
+| Browser C API | Initialize and poll CEF, create a browser in one of three modes, navigate, observe main-frame addresses, resize, focus, forward OSR input, and close/release. |
 | AdBlock | Load local rules, toggle filtering and read per-instance blocked and allowed counts through the browser C API. CEF cancels blocked requests before resource loading. |
-| Qt 6 client | Navigation, embedded Chromium, an AdBlock ON/OFF button and both cumulative counters in the status bar. Toggling reloads the page. The build copies the default local rule file next to the executable. |
+| Qt 6 client | Monochrome navigation icons, an address bar synchronized with Chromium, an AdBlock switch and both cumulative counters. Toggling AdBlock reloads the page. The build copies the default local rule file next to the executable. |
 | Packaging | Static and shared SDK targets, a core-only build, and a browser package that can bundle CEF runtime and resources. |
 
 ## Standalone AdBlock and compatibility
@@ -69,7 +69,9 @@ The C++17 AdBlock module under `secure-browser-sdk/src/security_manager/adblock/
 
 `sb_adblock_evaluate_request()` extracts the HTTP(S) hostname, acquires one snapshot and calls `AdBlockMatcher::shouldBlock()`. Matching order is domain exception → URL exception → blocked domain → blocked URL. Domain lookups respect subdomain boundaries. URL patterns support case-sensitive substrings and host anchors with all required option bits present. The parser skips unsupported wildcard and regex filters. CSS selectors remain available in the snapshot for later integration. [Matcher](secure-browser-sdk/src/security_manager/adblock/rule_matcher.cpp)
 
-The browser SDK 2.2 has SONAME `libsecure_browser.so.2`. It adds `sb_sdk_adblock_get_request_stats()` to `<secure_browser/adblock.h>` for both request counts and the toggle state. The earlier `sb_sdk_adblock_get_stats()` keeps its ABI. Load and toggle functions use the same header, which is also included by `<secure_browser/browser.h>`. Counts accumulate per SDK instance across navigation, toggles and rule reloads. The package also installs the standalone header `<secure_browser_adblock/adblock.h>` and the `SecureBrowser::adblock_static` and `SecureBrowser::adblock_shared` targets. The standalone API uses its own opaque handle. [Browser AdBlock C header](secure-browser-sdk/include/secure_browser/adblock.h) · [Standalone AdBlock C header](secure-browser-sdk/include/secure_browser_adblock/adblock.h)
+The browser SDK has SONAME `libsecure_browser.so.2`. SDK 2.2 added `sb_sdk_adblock_get_request_stats()` to `<secure_browser/adblock.h>` for both request counts and the toggle state. The earlier `sb_sdk_adblock_get_stats()` keeps its ABI. Load and toggle functions use the same header, which is also included by `<secure_browser/browser.h>`. Counts accumulate per SDK instance across navigation, toggles and rule reloads. The package also installs the standalone header `<secure_browser_adblock/adblock.h>` and the `SecureBrowser::adblock_static` and `SecureBrowser::adblock_shared` targets. The standalone API uses its own opaque handle. [Browser AdBlock C header](secure-browser-sdk/include/secure_browser/adblock.h) · [Standalone AdBlock C header](secure-browser-sdk/include/secure_browser_adblock/adblock.h)
+
+SDK 2.3 adds `sb_browser_set_address_callback()`. `CefAdapter::OnAddressChange()` forwards main-frame URL changes on the host UI thread. Qt subscribes after creating the browser and uses these events to keep the address bar in sync with history navigation and redirects. [Browser C API](secure-browser-sdk/include/secure_browser/browser.h) · [Qt address flow](docs/qt-address-bar-flow.md)
 
 ## Security manager adapter
 
@@ -89,7 +91,7 @@ The browser SDK 2.2 has SONAME `libsecure_browser.so.2`. It adds `sb_sdk_adblock
 | `secure-browser-sdk/src/security_manager/` | Security module ownership, request dispatch, and an independent CMake test entry point in `tests/`. |
 | `secure-browser-sdk/src/security_manager/adblock/` | AdBlock rule parser, snapshot loader, request matcher and public C API in one module library. |
 | `secure-browser-sdk/src/security_manager/adblock/tests/` | Independent CMake entry point for the C API and C++ loader tests. |
-| `secure-browser-client-qt/ui/` | Qt source and Designer form. |
+| `secure-browser-client-qt/ui/` | Qt source and Designer form. `AdBlockSwitch` draws the toggle and uses Qt checkbox interaction. |
 | `secure-browser-client-qt/rules/` | Local default EasyList domain snapshot and alternative rule files. Both the snapshot and the local VnExpress list cover `scdn.eclick.vn`. |
 | `scripts/`, `docs/` | SDK build/install commands and implementation context. |
 
@@ -120,4 +122,4 @@ Build the adapter by configuring `secure-browser-sdk/src/security_manager` into 
 
 - CEF browser builds target Linux x86_64. The SDK supports one browser per instance and a single CEF initialization attempt per process after configuration validation.
 - The default Qt rule file contains domain blocks. Requests outside those domains can continue. Ad markup served within the page and empty ad containers can remain visible because the SDK only stores CSS selectors. [Qt AdBlock instructions](secure-browser-client-qt/README.md#chạy-với-adblock)
-- The installed SDK 2.2 passed the callback and C API tests, and the Qt button and both status counts passed an offscreen check. The live Qt run failed to connect to the Xvfb display before initializing Chromium. Full browser navigation, request cancellation on the network and shutdown verification require a supported desktop environment. CSS selectors remain stored for future page integration. [Pending tasks](docs/task_status.md) · [AdBlock design](adblock.md)
+- The installed SDK 2.3 passed the callback and C API tests. Qt address synchronization passed an offscreen check with simulated browser history callbacks. The live Qt run failed to connect to the Xvfb display before initializing Chromium. Full browser navigation, request cancellation on the network and shutdown verification require a supported desktop environment. CSS selectors remain stored for future page integration. [Pending tasks](docs/task_status.md) · [AdBlock design](adblock.md)

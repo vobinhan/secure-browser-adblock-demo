@@ -49,6 +49,11 @@ typedef struct {
    C++ implementations of this callback must not throw. */
 typedef void (*sb_on_frame_fn)(const sb_frame_t* frame, void* user_data);
 
+/* url is NUL-terminated UTF-8, borrowed until the callback returns.
+   This runs on the host UI thread. Queue SDK browser operations outside
+   the callback and keep C++ exceptions inside the host callback. */
+typedef void (*sb_on_address_change_fn)(const char* url, void* user_data);
+
 typedef struct {
     const char* initial_url;
     sb_viewport_t viewport;
@@ -133,6 +138,11 @@ SB_API sb_status_t sb_browser_navigate(sb_sdk_t*, sb_browser_t*, const char* url
 SB_API sb_status_t sb_browser_go_back(sb_sdk_t*, sb_browser_t*);
 SB_API sb_status_t sb_browser_go_forward(sb_sdk_t*, sb_browser_t*);
 SB_API sb_status_t sb_browser_reload(sb_sdk_t*, sb_browser_t*);
+/* Watch main-frame address changes. Registration also delivers the last
+   reported address if available. Pass NULL to unregister. Keep user_data
+   valid while registered and until the browser closes or callback is removed. */
+SB_API sb_status_t sb_browser_set_address_callback(sb_sdk_t*, sb_browser_t*,
+                                                   sb_on_address_change_fn, void* user_data);
 /* Set the host-controlled viewport of an off-screen browser. */
 SB_API sb_status_t sb_browser_resize(sb_sdk_t*, sb_browser_t*, const sb_viewport_t*);
 SB_API sb_status_t sb_browser_set_focus(sb_sdk_t*, sb_browser_t*, int has_focus);

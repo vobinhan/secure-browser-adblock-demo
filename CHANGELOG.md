@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added a main-frame address callback in SDK 2.3 through `sb_browser_set_address_callback()`.
 - Added a Git-backed handoff for Codex IDE and ChatGPT through `PROJECT_CONTEXT.md`, `CHANGELOG.md`, and `docs/task_status.md`. `AGENTS.md` requires these files to be refreshed after each implementation task.
 - Retained the default, sample, and converted EasyList rule data in `secure-browser-client-qt/rules/` for development reference.
 - Implemented AdBlock Load Rule under `src/security_manager/adblock/` in the SDK. Its own CMake project builds a library with a C API for local file or memory rule loading and snapshot counts.
@@ -16,6 +17,7 @@
 
 ### Changed
 
+- Use monochrome arrow icons for Qt Back, Forward and Reload, and show AdBlock as a switch.
 - Set the browser SDK version to `2.0.0` and the shared library SONAME to `libsecure_browser.so.2` for the AdBlock API removal. The Qt client requires major 2.
 - Packaged SDK `2.1.0` with CEF and the initial statistics API. The Qt client uses the local rule file next to its executable.
 - Replaced the Qt AdBlock checkbox with an ON/OFF button and added the allowed-request count to the status bar. The Qt client now requires SDK 2.2.
@@ -36,6 +38,7 @@
 
 ### Fixed
 
+- Keep the Qt address bar in sync with the current Chromium page after Back, Forward and redirects.
 - Added `scdn.eclick.vn` to the default Qt rule snapshot and local VnExpress rules so AdBlock cancels requests to that eClick ad host.
 - Restored `CefAdapter::OnPaint()` so the bundled SDK links into the Qt client and delivers BGRA frames and popup coordinates through the existing OSR callback.
 

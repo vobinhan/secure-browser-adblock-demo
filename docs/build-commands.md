@@ -1,6 +1,6 @@
 # Lệnh build Secure Browser SDK và Qt client
 
-Chạy các lệnh từ thư mục gốc repo. Quy trình chính là **build SDK kèm CEF → cài SDK → build Qt client**. Nếu đã có SDK 2.2 kèm CEF trong `stage/`, bắt đầu từ mục 2. Từ mục 4 trở đi là các lệnh cho từng nhu cầu riêng.
+Chạy các lệnh từ thư mục gốc repo. Quy trình chính là **build SDK kèm CEF → cài SDK → build Qt client**. Nếu đã có SDK 2.3 kèm CEF trong `stage/`, bắt đầu từ mục 2. Từ mục 4 trở đi là các lệnh cho từng nhu cầu riêng.
 
 ## 1. Build và cài SDK kèm CEF
 
@@ -71,7 +71,7 @@ secure-browser-sdk-browser-linux-x86_64/
 | Điều khiển browser và bật/tắt AdBlock trên một SDK instance | `<secure_browser/browser.h>`, `<secure_browser/adblock.h>` | `SecureBrowser::static` hoặc `SecureBrowser::shared` |
 | Nạp rule và xét request bằng bộ lọc AdBlock độc lập | `<secure_browser_adblock/adblock.h>` | `SecureBrowser::adblock_static` hoặc `SecureBrowser::adblock_shared` |
 
-Trong CMake của client, gọi `find_package(SecureBrowser 2.2 CONFIG REQUIRED)` rồi link target phù hợp. Dùng `-DCMAKE_PREFIX_PATH="$sdk_prefix"` khi configure client. [Hướng dẫn cho client](../secure-browser-sdk/CLIENT_GUIDE.md)
+Trong CMake của client, gọi `find_package(SecureBrowser 2.3 CONFIG REQUIRED)` rồi link target phù hợp. Dùng `-DCMAKE_PREFIX_PATH="$sdk_prefix"` khi configure client. [Hướng dẫn cho client](../secure-browser-sdk/CLIENT_GUIDE.md)
 
 Chạy các test dưới đây để kiểm tra CEF callback và cả hai bộ C API qua thư viện tĩnh và động của gói đã cài. Chọn đường dẫn CEF đúng với bản đã dùng để build SDK nếu CEF nằm ngoài `third_party/`.
 

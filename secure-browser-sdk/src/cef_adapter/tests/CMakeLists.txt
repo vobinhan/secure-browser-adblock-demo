@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(SecureBrowserRequestTests LANGUAGES C CXX)
 
-find_package(SecureBrowser 2.2 CONFIG REQUIRED)
+find_package(SecureBrowser 2.3 CONFIG REQUIRED)
 if(NOT SecureBrowser_WITH_BROWSER)
     message(FATAL_ERROR "The request tests require the browser SDK package.")
 endif()
@@ -19,6 +19,14 @@ target_include_directories(cef_request_handler_test PRIVATE ../.. ../../../inclu
 target_include_directories(cef_request_handler_test SYSTEM PRIVATE "${CEF_ROOT}")
 target_link_libraries(cef_request_handler_test PRIVATE SecureBrowser::static)
 add_test(NAME cef_request_handler COMMAND cef_request_handler_test)
+
+add_executable(cef_address_change_test cef_address_change_test.cpp)
+target_compile_features(cef_address_change_test PRIVATE cxx_std_20)
+target_compile_definitions(cef_address_change_test PRIVATE WRAPPING_CEF_SHARED)
+target_include_directories(cef_address_change_test PRIVATE ../..)
+target_include_directories(cef_address_change_test SYSTEM PRIVATE "${CEF_ROOT}")
+target_link_libraries(cef_address_change_test PRIVATE SecureBrowser::static)
+add_test(NAME cef_address_change COMMAND cef_address_change_test)
 
 foreach(linkage static shared)
     add_executable(browser_adblock_api_${linkage} browser_adblock_api_test.c)

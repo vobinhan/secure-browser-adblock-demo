@@ -34,22 +34,31 @@
         <number>0</number>
        </property>
        <item>
-        <widget class="QPushButton" name="backButton">
-         <property name="text">
+        <widget class="QToolButton" name="backButton">
+         <property name="toolTip">
+          <string>Back</string>
+         </property>
+         <property name="accessibleName">
           <string>Back</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="forwardButton">
-         <property name="text">
+        <widget class="QToolButton" name="forwardButton">
+         <property name="toolTip">
+          <string>Forward</string>
+         </property>
+         <property name="accessibleName">
           <string>Forward</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="reloadButton">
-         <property name="text">
+        <widget class="QToolButton" name="reloadButton">
+         <property name="toolTip">
+          <string>Reload</string>
+         </property>
+         <property name="accessibleName">
           <string>Reload</string>
          </property>
         </widget>
@@ -62,12 +71,12 @@
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="adBlockButton">
+        <widget class="AdBlockSwitch" name="adBlockSwitch">
          <property name="text">
-          <string>AdBlock OFF</string>
+          <string>AdBlock</string>
          </property>
-         <property name="checkable">
-          <bool>true</bool>
+         <property name="toolTip">
+          <string>Toggle AdBlock</string>
          </property>
         </widget>
        </item>
@@ -81,6 +90,13 @@
   </widget>
   <widget class="QStatusBar" name="statusBar"/>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>AdBlockSwitch</class>
+   <extends>QCheckBox</extends>
+   <header>adblock_switch.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

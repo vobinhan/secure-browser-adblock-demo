@@ -29,6 +29,36 @@ void CefAdapter::OnBeforeClose(CefRefPtr<CefBrowser>) {
     m_isClosed = true;
 }
 
+void CefAdapter::OnAddressChange(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, const CefString& url) {
+    if (m_isClosing || m_isClosed || !frame) return;
+
+    try {
+        if (!frame->IsMain()) return;
+        m_address = url.ToString();
+    } catch (...) {
+        return;
+    }
+    emitAddressChange();
+}
+
+void CefAdapter::setAddressCallback(sb_on_address_change_fn callback, void* userData) {
+    m_onAddressChange = callback;
+    m_addressUserData = userData;
+    if (!m_address.empty()) {
+        emitAddressChange();
+    }
+}
+
+void CefAdapter::emitAddressChange() const noexcept {
+    if (m_onAddressChange) {
+        try {
+            m_onAddressChange(m_address.c_str(), m_addressUserData);
+        } catch (...) {
+            // Contain host exceptions while delivering a C callback.
+        }
+    }
+}
+
 bool CefAdapter::OnBeforePopup(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, int, const CefString&,
                                const CefString&, CefLifeSpanHandler::WindowOpenDisposition, bool,
                                const CefPopupFeatures&, CefWindowInfo&, CefRefPtr<CefClient>&,
