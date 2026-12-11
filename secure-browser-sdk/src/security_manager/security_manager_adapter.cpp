@@ -1,7 +1,7 @@
 #include "security_manager_adapter.h"
+#include "adblock/rule_matcher.h"
 
 #include <cstdint>
-#include <stdexcept>
 
 namespace sb {
 namespace {
@@ -10,56 +10,42 @@ std::uint32_t toAdBlockResourceOption(ResourceType type)
 {
     switch (type) {
     case ResourceType::SCRIPT:
-        return SB_ADBLOCK_OPT_SCRIPT;
+        return adblock::OPT_SCRIPT;
     case ResourceType::IMAGE:
-        return SB_ADBLOCK_OPT_IMAGE;
+        return adblock::OPT_IMAGE;
     case ResourceType::STYLESHEET:
-        return SB_ADBLOCK_OPT_STYLESHEET;
+        return adblock::OPT_STYLESHEET;
     case ResourceType::XHR:
-        return SB_ADBLOCK_OPT_XHR;
+        return adblock::OPT_XHR;
     case ResourceType::OTHER:
-        return SB_ADBLOCK_OPT_NONE;
+        return adblock::OPT_NONE;
     }
-    return SB_ADBLOCK_OPT_NONE;
+    return adblock::OPT_NONE;
 }
 
 std::uint32_t toAdBlockPartyOption(RequestParty party)
 {
     switch (party) {
     case RequestParty::FIRST_PARTY:
-        return SB_ADBLOCK_OPT_FIRST_PARTY;
+        return adblock::OPT_FIRST_PARTY;
     case RequestParty::THIRD_PARTY:
-        return SB_ADBLOCK_OPT_THIRD_PARTY;
+        return adblock::OPT_THIRD_PARTY;
     case RequestParty::UNKNOWN:
-        return SB_ADBLOCK_OPT_NONE;
+        return adblock::OPT_NONE;
     }
-    return SB_ADBLOCK_OPT_NONE;
+    return adblock::OPT_NONE;
 }
 
 } // namespace
 
-SecurityManagerAdapter::SecurityManagerAdapter()
+adblock::LoadResult SecurityManagerAdapter::loadAdBlockRules(const std::filesystem::path& path)
 {
-    sb_adblock_t* handle = nullptr;
-    if (sb_adblock_create(&handle) != SB_ADBLOCK_OK) {
-        throw std::runtime_error("Failed to create the AdBlock module");
-    }
-    m_adBlock.reset(handle);
+    return m_adBlockRules.loadFromFile(path);
 }
 
-sb_adblock_status_t SecurityManagerAdapter::loadAdBlockRulesFromFile(const char* path)
+adblock::LoadResult SecurityManagerAdapter::loadAdBlockRules(std::istream& rules)
 {
-    return sb_adblock_load_file(m_adBlock.get(), path);
-}
-
-sb_adblock_status_t SecurityManagerAdapter::loadAdBlockRulesFromText(std::string_view rules)
-{
-    return sb_adblock_load_text(m_adBlock.get(), rules.data(), rules.size());
-}
-
-sb_adblock_status_t SecurityManagerAdapter::getAdBlockRuleCounts(sb_adblock_rule_counts_t& counts) const
-{
-    return sb_adblock_get_rule_counts(m_adBlock.get(), &counts);
+    return m_adBlockRules.loadFromStream(rules);
 }
 
 void SecurityManagerAdapter::setAdBlockEnabled(bool isEnabled)
@@ -89,12 +75,12 @@ void SecurityManagerAdapter::recordAllowedRequest() const
 
 ResourceDecision SecurityManagerAdapter::checkResourceRequest(const ResourceRequest& request) const
 {
-    if (m_isAdBlockEnabled.load()) {
+    if (m_isAdBlockEnabled.load() && request.url) {
         const std::uint32_t options =
             toAdBlockResourceOption(request.type) | toAdBlockPartyOption(request.party);
-        sb_adblock_decision_t decision = SB_ADBLOCK_ALLOW;
-        const auto status = sb_adblock_evaluate_request(m_adBlock.get(), request.url, options, &decision);
-        if (status == SB_ADBLOCK_OK && decision == SB_ADBLOCK_BLOCK) {
+        const auto snapshot = m_adBlockRules.getStorage();
+        const adblock::AdBlockMatcher matcher(*snapshot);
+        if (matcher.shouldBlock(request.url, options)) {
             m_blockedRequestCount.fetch_add(1, std::memory_order_relaxed);
             return ResourceDecision::BLOCK;
         }

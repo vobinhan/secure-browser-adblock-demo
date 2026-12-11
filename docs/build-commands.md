@@ -1,6 +1,6 @@
 # Lệnh build Secure Browser SDK và Qt client
 
-Chạy các lệnh từ thư mục gốc repo. Quy trình chính là **build SDK kèm CEF → cài SDK → build Qt client**. Nếu đã có SDK 2.3 kèm CEF trong `stage/`, bắt đầu từ mục 2. Từ mục 4 trở đi là các lệnh cho từng nhu cầu riêng.
+Chạy các lệnh từ thư mục gốc repo. Quy trình chính là **build SDK kèm CEF → cài SDK → build Qt client**. Nếu đã có SDK 2.4 kèm CEF trong `stage/`, bắt đầu từ mục 2. Từ mục 4 trở đi là các lệnh cho từng nhu cầu riêng.
 
 ## 1. Build và cài SDK kèm CEF
 
@@ -13,7 +13,7 @@ Cần CMake 3.24 trở lên, Ninja, compiler hỗ trợ C++20 và thư viện ph
 ./scripts/install-sdk.sh
 ```
 
-`rebuild-sdk.sh` cấu hình bản Release kèm CEF trong `build/sdk/` và chạy build với `--clean-first`. `install-sdk.sh` cài vào đường dẫn cố định `stage/secure-browser-sdk-browser-linux-x86_64/`. Khi cài lại, script giữ helper `chrome-sandbox` đã được đặt quyền SUID hoặc cấu hình bằng symlink.
+`rebuild-sdk.sh` cấu hình bản Release kèm CEF trong `build/sdk/` và chạy build với `--clean-first`. `install-sdk.sh` cài vào đường dẫn cố định `stage/secure-browser-sdk-browser-linux-x86_64/`. Khi cài lại, script giữ helper `chrome-sandbox` đã được đặt quyền SUID hoặc cấu hình bằng symlink và dọn các file AdBlock độc lập của bản trước.
 
 Để cài gói vào `build/`, truyền đường dẫn cài đặt trực tiếp.
 
@@ -35,28 +35,24 @@ cmake --build build/sdk --parallel
 cmake --install build/sdk --prefix "$sdk_prefix"
 ```
 
-Cấu hình `SB_BUILD_BROWSER=ON` biên dịch browser API và tích hợp CEF. `SB_BUNDLE_CEF=ON` đưa CEF runtime và tài nguyên vào gói cài. Bước build tạo thư viện và subprocess. Bước install chép chúng cùng header C và metadata CMake vào prefix. Quy trình này dùng được khi cài vào một prefix mới. Khi cài đè lên prefix đã cấu hình sandbox helper, dùng script install để giữ helper hiện có.
+Cấu hình `SB_BUILD_BROWSER=ON` biên dịch browser API và tích hợp CEF. `SB_BUNDLE_CEF=ON` đưa CEF runtime và tài nguyên vào gói cài. Bước build tạo thư viện và subprocess. Bước install chép chúng cùng header C và metadata CMake vào prefix. Dùng script install khi nâng cấp prefix để giữ cấu hình sandbox helper và dọn các file AdBlock độc lập của bản trước.
 
 ### Kiểm tra gói đã cài
 
 Gói mặc định nằm tại `stage/secure-browser-sdk-browser-linux-x86_64/`.
 
-Tên thư mục cài và archive dùng hậu tố nền tảng. Shared library giữ SONAME `libsecure_browser.so.2` cho ABI browser SDK và `libsecure_browser_adblock.so.1` cho ABI AdBlock độc lập.
+Tên thư mục cài và archive dùng hậu tố nền tảng. Shared library của browser SDK có SONAME `libsecure_browser.so.2`.
 
 ```text
 secure-browser-sdk-browser-linux-x86_64/
 ├── include/
-│   ├── secure_browser/
-│   │   ├── secure_browser.h
-│   │   ├── browser.h
-│   │   └── adblock.h
-│   └── secure_browser_adblock/
+│   └── secure_browser/
+│       ├── secure_browser.h
+│       ├── browser.h
 │       └── adblock.h
 ├── lib/
 │   ├── libsecure_browser_static.a
 │   ├── libsecure_browser.so
-│   ├── libsecure_browser_adblock.a
-│   ├── libsecure_browser_adblock.so
 │   └── cmake/SecureBrowser/SecureBrowserConfig.cmake
 ├── bin/
 │   ├── secure_browser_subprocess
@@ -69,11 +65,10 @@ secure-browser-sdk-browser-linux-x86_64/
 | Nhu cầu của client | Header C | Target CMake |
 | --- | --- | --- |
 | Điều khiển browser và bật/tắt AdBlock trên một SDK instance | `<secure_browser/browser.h>`, `<secure_browser/adblock.h>` | `SecureBrowser::static` hoặc `SecureBrowser::shared` |
-| Nạp rule và xét request bằng bộ lọc AdBlock độc lập | `<secure_browser_adblock/adblock.h>` | `SecureBrowser::adblock_static` hoặc `SecureBrowser::adblock_shared` |
 
 Trong CMake của client, gọi `find_package(SecureBrowser 2.3 CONFIG REQUIRED)` rồi link target phù hợp. Dùng `-DCMAKE_PREFIX_PATH="$sdk_prefix"` khi configure client. [Hướng dẫn cho client](../secure-browser-sdk/CLIENT_GUIDE.md)
 
-Chạy các test dưới đây để kiểm tra CEF callback và cả hai bộ C API qua thư viện tĩnh và động của gói đã cài. Chọn đường dẫn CEF đúng với bản đã dùng để build SDK nếu CEF nằm ngoài `third_party/`.
+Chạy các test dưới đây để kiểm tra CEF callback và C API AdBlock qua thư viện tĩnh và động của gói browser 2.4 đã cài. Chọn đường dẫn CEF đúng với bản đã dùng để build SDK nếu CEF nằm ngoài `third_party/`.
 
 ```bash
 sdk_prefix="$PWD/stage/secure-browser-sdk-browser-linux-x86_64"

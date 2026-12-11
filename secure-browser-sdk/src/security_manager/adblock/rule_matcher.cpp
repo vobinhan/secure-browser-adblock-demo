@@ -1,4 +1,5 @@
 #include "rule_matcher.h"
+#include "url.h"
 
 #include <algorithm>
 
@@ -22,14 +23,7 @@ bool matchesDomain(std::string_view host, std::string_view domain)
     return host[start - 1] == '.' && host.substr(start) == domain;
 }
 
-} // namespace
-
-AdBlockMatcher::AdBlockMatcher(const RuleStorage& storage) : m_storage(storage)
-{
-}
-
-bool AdBlockMatcher::isDomainInSet(std::string_view domain,
-                                  const std::unordered_set<std::string>& domains)
+bool isDomainInSet(std::string_view domain, const std::unordered_set<std::string>& domains)
 {
     if (domains.empty()) {
         return false;
@@ -50,31 +44,41 @@ bool AdBlockMatcher::isDomainInSet(std::string_view domain,
     }
 }
 
-bool AdBlockMatcher::matchesUrlRules(const WebRequest& request, const std::vector<UrlRule>& rules)
+bool matchesUrlRules(std::string_view url, std::string_view domain, std::uint32_t options,
+                     const std::vector<UrlRule>& rules)
 {
     return std::any_of(rules.begin(), rules.end(), [&](const UrlRule& rule) {
-        if ((rule.options & request.options) != rule.options) {
+        if ((rule.options & options) != rule.options) {
             return false;
         }
         if (rule.isDomainAnchor) {
-            return matchesDomain(request.domain, rule.pattern);
+            return matchesDomain(domain, rule.pattern);
         }
-        return request.url.find(rule.pattern) != std::string_view::npos;
+        return url.find(rule.pattern) != std::string_view::npos;
     });
 }
 
-bool AdBlockMatcher::shouldBlock(const WebRequest& request) const
+} // namespace
+
+AdBlockMatcher::AdBlockMatcher(const RuleStorage& storage) : m_storage(storage)
 {
-    if (isDomainInSet(request.domain, m_storage.exceptionDomains)) {
+}
+
+bool AdBlockMatcher::shouldBlock(std::string_view url, std::uint32_t options) const
+{
+    const auto requestUrl = url.substr(0, url.find('#'));
+    const auto domain = getHttpHost(requestUrl);
+    if (!domain) {
         return false;
     }
-    if (matchesUrlRules(request, m_storage.urlExceptionRules)) {
+    if (isDomainInSet(*domain, m_storage.exceptionDomains) ||
+        matchesUrlRules(requestUrl, *domain, options, m_storage.urlExceptionRules)) {
         return false;
     }
-    if (isDomainInSet(request.domain, m_storage.blockedDomains)) {
+    if (isDomainInSet(*domain, m_storage.blockedDomains)) {
         return true;
     }
-    return matchesUrlRules(request, m_storage.urlBlockRules);
+    return matchesUrlRules(requestUrl, *domain, options, m_storage.urlBlockRules);
 }
 
 } // namespace sb::adblock

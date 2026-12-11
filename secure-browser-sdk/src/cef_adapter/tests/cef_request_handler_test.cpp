@@ -3,6 +3,7 @@
 #include "include/cef_api_hash.h"
 
 #include <cstdio>
+#include <sstream>
 
 #define TEST_CHECK(condition) \
     do { \
@@ -20,11 +21,12 @@ int main()
     TEST_CHECK(sb_sdk_create(nullptr, &handle) == SB_OK);
     std::unique_ptr<sb_sdk_t, decltype(&sb_sdk_destroy)> sdk(handle, sb_sdk_destroy);
     auto security = sdk->m_security;
-    TEST_CHECK(security->loadAdBlockRulesFromText(
+    std::istringstream rules(
         "||blocked.example^\n"
         "@@/keep\n"
         "||cross.example^$third-party\n"
-        "||first.example^$~third-party\n") == SB_ADBLOCK_OK);
+        "||first.example^$~third-party\n");
+    TEST_CHECK(security->loadAdBlockRules(rules) == sb::adblock::LoadResult::OK);
 
     auto request = CefRequest::Create();
     TEST_CHECK(request);
@@ -67,7 +69,8 @@ int main()
     TEST_CHECK(stats.blocked_requests == 3 && stats.enabled == 1);
     TEST_CHECK(sb_sdk_adblock_get_request_stats(sdk.get(), &requestStats) == SB_OK);
     TEST_CHECK(requestStats.allowed_requests == 5 && requestStats.blocked_requests == 3 && requestStats.enabled == 1);
-    TEST_CHECK(security->loadAdBlockRulesFromText("||blocked.example^\n") == SB_ADBLOCK_OK);
+    std::istringstream replacement("||blocked.example^\n");
+    TEST_CHECK(security->loadAdBlockRules(replacement) == sb::adblock::LoadResult::OK);
     TEST_CHECK(sb_sdk_adblock_set_enabled(sdk.get(), 0) == SB_OK);
     TEST_CHECK(sb_sdk_adblock_get_stats(sdk.get(), &stats) == SB_OK);
     TEST_CHECK(stats.blocked_requests == 3 && stats.enabled == 0);

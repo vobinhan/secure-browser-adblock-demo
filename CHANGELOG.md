@@ -32,6 +32,7 @@
 
 ### Removed
 
+- SDK 2.4 removes the standalone AdBlock C API, its header, and the installed static and shared AdBlock targets. Browser clients use the existing AdBlock controls through the CEF-enabled SDK. The installer removes obsolete files when upgrading an existing prefix.
 - Removed the AdBlock engine and C API, CEF request interception, Qt controls and rule generation, and the Python and Rust AdBlock demos.
 - Removed the C browser example and its SDK install rule.
 - Removed install/export rules from the AdBlock module build. Source-based consumers link the `secure_browser_adblock` target.

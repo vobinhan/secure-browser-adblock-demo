@@ -1,6 +1,6 @@
 # Secure Browser
 
-Secure Browser SDK 2.3 cung cấp C API cho Chromium qua CEF. [Secure Browser SDK](secure-browser-sdk/README.md) · [Qt client](secure-browser-client-qt/README.md)
+Secure Browser SDK 2.4 cung cấp C API cho Chromium qua CEF. [Secure Browser SDK](secure-browser-sdk/README.md) · [Qt client](secure-browser-client-qt/README.md)
 
 ## Demo Qt đã lưu trên GitHub
 

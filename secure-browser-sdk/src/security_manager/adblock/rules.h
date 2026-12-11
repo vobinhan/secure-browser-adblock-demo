@@ -1,7 +1,5 @@
 #pragma once
 
-#include <secure_browser_adblock/adblock.h>
-
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -18,13 +16,13 @@ enum class RuleType {
 };
 
 enum ResourceOption : std::uint32_t {
-    OPT_NONE = SB_ADBLOCK_OPT_NONE,
-    OPT_SCRIPT = SB_ADBLOCK_OPT_SCRIPT,
-    OPT_IMAGE = SB_ADBLOCK_OPT_IMAGE,
-    OPT_STYLESHEET = SB_ADBLOCK_OPT_STYLESHEET,
-    OPT_XHR = SB_ADBLOCK_OPT_XHR,
-    OPT_THIRD_PARTY = SB_ADBLOCK_OPT_THIRD_PARTY,
-    OPT_FIRST_PARTY = SB_ADBLOCK_OPT_FIRST_PARTY
+    OPT_NONE = 0,
+    OPT_SCRIPT = 1u << 0,
+    OPT_IMAGE = 1u << 1,
+    OPT_STYLESHEET = 1u << 2,
+    OPT_XHR = 1u << 3,
+    OPT_THIRD_PARTY = 1u << 4,
+    OPT_FIRST_PARTY = 1u << 5
 };
 
 struct ParsedRule {

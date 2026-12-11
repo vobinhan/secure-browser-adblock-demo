@@ -1,17 +1,25 @@
 #include "secure_browser/adblock.h"
 #include "sdk_core/sdk_instance.h"
 
+#include <filesystem>
+#include <string>
+#include <string_view>
+
 sb_status_t sb_sdk_adblock_load_rules(sb_sdk_t* sdk, const char* path)
 {
-    if (!sdk) {
+    if (!sdk || !path || !*path) {
         return SB_ERROR_ARGUMENT;
     }
-    switch (sdk->m_security->loadAdBlockRulesFromFile(path)) {
-        case SB_ADBLOCK_OK: return SB_OK;
-        case SB_ADBLOCK_ERROR_ARGUMENT:
-        case SB_ADBLOCK_ERROR_RULE: return SB_ERROR_ARGUMENT;
-        case SB_ADBLOCK_ERROR_IO: return SB_ERROR_IO;
-        case SB_ADBLOCK_ERROR_INTERNAL: return SB_ERROR_INTERNAL;
+    try {
+        const std::string_view pathText(path);
+        const std::filesystem::path rulePath(std::u8string(pathText.begin(), pathText.end()));
+        switch (sdk->m_security->loadAdBlockRules(rulePath)) {
+            case sb::adblock::LoadResult::OK: return SB_OK;
+            case sb::adblock::LoadResult::INVALID_TEXT: return SB_ERROR_ARGUMENT;
+            case sb::adblock::LoadResult::IO_ERROR: return SB_ERROR_IO;
+        }
+    } catch (...) {
+        return SB_ERROR_INTERNAL;
     }
     return SB_ERROR_INTERNAL;
 }

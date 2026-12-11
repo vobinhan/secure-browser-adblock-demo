@@ -26,10 +26,6 @@ target_link_libraries(my_app PRIVATE SecureBrowser::shared)
 
 Dùng `SecureBrowser::static` nếu ứng dụng chọn thư viện SDK tĩnh. CEF vẫn dùng runtime đi kèm trong cả hai trường hợp. Truyền `-DCMAKE_PREFIX_PATH="$SDK_ROOT"` khi cấu hình ứng dụng. Package tự tìm CEF trong `bin/` của gói qua vị trí tương đối. Khi phân phối ứng dụng, giữ bố cục `lib/` và `bin/`, đồng thời cấu hình đường dẫn tải thư viện của executable theo bố cục ứng dụng. CEF và subprocess cần giữ cùng các tài nguyên runtime trong `bin/`.
 
-### Dùng AdBlock độc lập
-
-Include `<secure_browser_adblock/adblock.h>` để tạo handle riêng qua `sb_adblock_create()`, nạp rule và kiểm tra request bằng `sb_adblock_evaluate_request()`. Link `SecureBrowser::adblock_static` hoặc `SecureBrowser::adblock_shared` từ cùng CMake package. Hai target tương ứng với `libsecure_browser_adblock.a` và `libsecure_browser_adblock.so`, có thể đánh giá URL độc lập với browser.
-
 ## Gọi C API
 
 1. Gọi `sb_sdk_create(NULL, &sdk)` để tạo instance.

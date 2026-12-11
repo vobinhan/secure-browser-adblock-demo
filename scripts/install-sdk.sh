@@ -42,4 +42,20 @@ if [[ -n "$sandbox_backup" ]]; then
   restore_sandbox
   trap - EXIT
 fi
+
+# Remove files shipped by the standalone AdBlock API in older SDK packages.
+lib_dir="$(sed -n 's/^CMAKE_INSTALL_LIBDIR:[^=]*=//p' "$build_dir/CMakeCache.txt")"
+include_dir="$(sed -n 's/^CMAKE_INSTALL_INCLUDEDIR:[^=]*=//p' "$build_dir/CMakeCache.txt")"
+if [[ -n "$lib_dir" && -n "$include_dir" ]]; then
+  if [[ "$lib_dir" != /* ]]; then
+    lib_dir="$install_dir/$lib_dir"
+  fi
+  if [[ "$include_dir" != /* ]]; then
+    include_dir="$install_dir/$include_dir"
+  fi
+  rm -f -- "$lib_dir/libsecure_browser_adblock.a" \
+    "$lib_dir/libsecure_browser_adblock.so" "$lib_dir/libsecure_browser_adblock.so.1" \
+    "$lib_dir/libsecure_browser_adblock.so.1.0.0" "$include_dir/secure_browser_adblock/adblock.h"
+  rmdir -- "$include_dir/secure_browser_adblock" 2>/dev/null || true
+fi
 printf 'SDK installed in %s\n' "$install_dir"

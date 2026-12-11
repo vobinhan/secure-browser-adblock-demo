@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(SecureBrowserRequestTests LANGUAGES C CXX)
 
-find_package(SecureBrowser 2.3 CONFIG REQUIRED)
+find_package(SecureBrowser 2.4 CONFIG REQUIRED)
 if(NOT SecureBrowser_WITH_BROWSER)
     message(FATAL_ERROR "The request tests require the browser SDK package.")
 endif()
@@ -34,11 +34,4 @@ foreach(linkage static shared)
     target_link_libraries(browser_adblock_api_${linkage} PRIVATE SecureBrowser::${linkage})
     add_test(NAME browser_adblock_api_${linkage}
         COMMAND browser_adblock_api_${linkage} "${ruleFixture}")
-
-    add_executable(standalone_adblock_api_${linkage}
-        ../../security_manager/adblock/tests/adblock_c_api_test.c)
-    target_compile_features(standalone_adblock_api_${linkage} PRIVATE c_std_99)
-    target_link_libraries(standalone_adblock_api_${linkage} PRIVATE SecureBrowser::adblock_${linkage})
-    add_test(NAME standalone_adblock_api_${linkage}
-        COMMAND standalone_adblock_api_${linkage} "${ruleFixture}")
 endforeach()

@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 # Khai báo tên, phiên bản SDK và hai ngôn ngữ dùng khi build.
-project(SecureBrowserSDK VERSION 2.3.0 LANGUAGES C CXX)
+project(SecureBrowserSDK VERSION 2.4.0 LANGUAGES C CXX)
 
 # Lấy các đường dẫn cài đặt như CMAKE_INSTALL_LIBDIR và CMAKE_INSTALL_BINDIR.
 include(GNUInstallDirs)
@@ -24,13 +24,6 @@ endif()
 # Các module dùng chung cách biên dịch object và tạo archive nội bộ.
 include(cmake/sdk-modules.cmake)
 
-function(sb_add_security_modules)
-    # Nhúng object tĩnh vào SDK và build thêm shared AdBlock cho package.
-    set(BUILD_SHARED_LIBS OFF)
-    set(SB_PACKAGE_ADBLOCK ON)
-    add_subdirectory(src/security_manager)
-endfunction()
-
 if(SB_BUILD_BROWSER)
     # Tìm cấu hình thread cho runtime.
     find_package(Threads REQUIRED)
@@ -41,7 +34,7 @@ if(SB_BUILD_BROWSER)
     # Lấy header và thư viện X11 để tạo và resize cửa sổ Chromium con.
     find_package(X11 REQUIRED)
 
-    sb_add_security_modules()
+    add_subdirectory(src/security_manager)
     add_subdirectory(src/cef_runtime)
     add_subdirectory(src/cef_adapter)
     add_subdirectory(src/browser_manager)
@@ -141,13 +134,6 @@ install(FILES include/secure_browser/secure_browser.h DESTINATION ${CMAKE_INSTAL
 if(SB_BUILD_BROWSER)
     install(FILES include/secure_browser/browser.h include/secure_browser/adblock.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/secure_browser)
-    install(FILES include/secure_browser_adblock/adblock.h
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/secure_browser_adblock)
-    set_target_properties(secure_browser_adblock PROPERTIES EXPORT_NAME adblock_static)
-    set_target_properties(secure_browser_adblock_shared PROPERTIES EXPORT_NAME adblock_shared)
-    add_library(SecureBrowser::adblock_static ALIAS secure_browser_adblock)
-    add_library(SecureBrowser::adblock_shared ALIAS secure_browser_adblock_shared)
-    install(TARGETS secure_browser_adblock secure_browser_adblock_shared EXPORT SecureBrowserTargets)
 endif()
 
 # Cài metadata để find_package() khôi phục các target SecureBrowser::...

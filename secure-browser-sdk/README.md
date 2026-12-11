@@ -1,8 +1,8 @@
 # Secure Browser SDK
 
-SDK 2.3 cung cấp C API cho browser CEF. `sb_sdk` sở hữu `CefRuntime` và `BrowserManager`. Host có thể nhúng cửa sổ con X11, mở cửa sổ CEF riêng hoặc dùng OSR để nhận khung hình BGRA. [Kiến trúc](../req.md)
+SDK 2.4 cung cấp C API cho browser CEF. `sb_sdk` sở hữu `CefRuntime` và `BrowserManager`. Host có thể nhúng cửa sổ con X11, mở cửa sổ CEF riêng hoặc dùng OSR để nhận khung hình BGRA. [Kiến trúc](../req.md)
 
-SDK 2.3 dùng SONAME `libsecure_browser.so.2`. Client đang dùng API AdBlock của bản 1.x cần dùng thư viện major 1 cho đến khi chuyển sang API browser của bản 2.0. [Thay đổi phiên bản](../CHANGELOG.md)
+SDK 2.4 dùng SONAME `libsecure_browser.so.2` cho browser SDK. Ứng dụng tích hợp AdBlock qua `<secure_browser/adblock.h>` và gói browser có CEF. [Thay đổi phiên bản](../CHANGELOG.md)
 
 ## Build và cài đặt
 
@@ -86,4 +86,4 @@ Khi bật, CEF nhận resource handler qua `GetResourceRequestHandler()`. Tại 
 
 Gọi `sb_sdk_adblock_set_enabled(sdk, 0)` để tắt lọc và giữ bộ rule đang nạp. Khi thay rule mà gặp lỗi đọc hoặc lỗi văn bản, SDK giữ bộ rule trước. Test callback và hai cách link SDK được cấu hình từ `src/cef_adapter/tests`, với `CMAKE_PREFIX_PATH` trỏ tới gói SDK browser đã cài và `CEF_ROOT` trỏ tới bản CEF dùng khi build.
 
-`sb_sdk_adblock_get_stats()` trả trạng thái bật và bộ đếm request bị chặn của SDK instance. Bộ đếm bắt đầu từ 0 khi tạo instance và tăng mỗi khi AdBlock quyết định hủy request. Gói browser cài header C `<secure_browser/adblock.h>` cho các hàm gắn với SDK instance. Gói cũng cung cấp header `<secure_browser_adblock/adblock.h>` và target `SecureBrowser::adblock_static` hoặc `SecureBrowser::adblock_shared` để dùng bộ lọc độc lập. [C API của browser AdBlock](include/secure_browser/adblock.h) · [C API AdBlock độc lập](include/secure_browser_adblock/adblock.h)
+`sb_sdk_adblock_get_request_stats()` trả trạng thái bật và hai bộ đếm request bị chặn hoặc được phép của SDK instance. Bộ đếm bắt đầu từ 0 khi tạo instance. Ứng dụng include `<secure_browser/adblock.h>` và link với `SecureBrowser::static` hoặc `SecureBrowser::shared` từ gói browser. [C API của browser AdBlock](include/secure_browser/adblock.h)

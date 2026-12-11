@@ -1,6 +1,6 @@
 # Secure Browser Qt Client
 
-Project Qt 6 Widgets độc lập. Client dùng gói **Secure Browser SDK 2.3 kèm CEF** qua `find_package(SecureBrowser)` và liên kết `SecureBrowser::shared`. Chromium hiển thị trong vùng `browserView` qua API nhúng cửa sổ con X11. Chạy trên Linux x86_64 với X11 hoặc XWayland.
+Project Qt 6 Widgets độc lập. Client dùng gói **Secure Browser SDK kèm CEF** từ phiên bản 2.3 qua `find_package(SecureBrowser)` và liên kết `SecureBrowser::shared`. Chromium hiển thị trong vùng `browserView` qua API nhúng cửa sổ con X11. Chạy trên Linux x86_64 với X11 hoặc XWayland.
 
 ## Mở trong Qt Creator
 

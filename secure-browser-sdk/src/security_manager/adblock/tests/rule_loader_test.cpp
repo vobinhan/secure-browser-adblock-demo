@@ -83,8 +83,8 @@ int main()
         while (!isDone.load()) {
             const auto snapshot = loader.getStorage();
             const AdBlockMatcher matcher(*snapshot);
-            const bool isOriginalBlocked = matcher.shouldBlock({"https://ads.example/ad.js", "ads.example", 0});
-            const bool isNewBlocked = matcher.shouldBlock({"https://new.example/ad.js", "new.example", 0});
+            const bool isOriginalBlocked = matcher.shouldBlock("https://ads.example/ad.js", OPT_NONE);
+            const bool isNewBlocked = matcher.shouldBlock("https://new.example/ad.js", OPT_NONE);
             if (isOriginalBlocked != (snapshot == original) || isOriginalBlocked == isNewBlocked) {
                 isConsistent.store(false);
             }
@@ -112,6 +112,6 @@ int main()
     check(loader.getStorage()->blockedDomains.count("ads.example") == 0, "reload replaces older rules");
     check(original->blockedDomains.count("ads.example") == 1, "held snapshot survives reload");
     const AdBlockMatcher originalMatcher(*original);
-    check(originalMatcher.shouldBlock({"https://ads.example/", "ads.example", 0}),
+    check(originalMatcher.shouldBlock("https://ads.example/", OPT_NONE),
           "held snapshot still matches after reload");
 }

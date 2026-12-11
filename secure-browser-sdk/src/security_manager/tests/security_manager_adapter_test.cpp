@@ -1,6 +1,7 @@
 #include "security_manager_adapter.h"
 
 #include <cstdio>
+#include <sstream>
 
 #define CHECK(condition) \
     do { \
@@ -16,10 +17,11 @@ int main(int argc, char** argv)
     using sb::ResourceDecision;
     using sb::ResourceRequest;
     using sb::ResourceType;
+    using sb::adblock::LoadResult;
 
     CHECK(argc == 2);
     sb::SecurityManagerAdapter manager;
-    CHECK(manager.loadAdBlockRulesFromFile(argv[1]) == SB_ADBLOCK_OK);
+    CHECK(manager.loadAdBlockRules(argv[1]) == LoadResult::OK);
 
     const ResourceRequest blockedDomain{"https://sub.doubleclick.net/ad.js"};
     const ResourceRequest blockedScript{
@@ -42,10 +44,6 @@ int main(int argc, char** argv)
     manager.setAdBlockEnabled(false);
     CHECK(manager.checkResourceRequest(blockedScript) == ResourceDecision::ALLOW);
 
-    sb_adblock_rule_counts_t counts{};
-    CHECK(manager.getAdBlockRuleCounts(counts) == SB_ADBLOCK_OK);
-    CHECK(counts.blocked_domains == 2 && counts.url_block_rules == 1);
-
     sb::SecurityManagerAdapter secondManager;
     secondManager.setAdBlockEnabled(true);
     CHECK(secondManager.checkResourceRequest(blockedDomain) == ResourceDecision::ALLOW);
@@ -53,12 +51,13 @@ int main(int argc, char** argv)
     manager.setAdBlockEnabled(true);
     CHECK(manager.checkResourceRequest(blockedDomain) == ResourceDecision::BLOCK);
     const char binaryRules[] = "||new.site^\0\n";
-    CHECK(manager.loadAdBlockRulesFromText({binaryRules, sizeof(binaryRules) - 1}) == SB_ADBLOCK_ERROR_RULE);
+    std::istringstream invalidRules(std::string(binaryRules, sizeof(binaryRules) - 1));
+    CHECK(manager.loadAdBlockRules(invalidRules) == LoadResult::INVALID_TEXT);
     CHECK(manager.checkResourceRequest(blockedDomain) == ResourceDecision::BLOCK);
 
-    CHECK(manager.loadAdBlockRulesFromText(
-          "||cdn.test^$image\n/styles/ads$stylesheet\n/api/ads$xmlhttprequest,~third-party\n") ==
-          SB_ADBLOCK_OK);
+    std::istringstream replacement(
+        "||cdn.test^$image\n/styles/ads$stylesheet\n/api/ads$xmlhttprequest,~third-party\n");
+    CHECK(manager.loadAdBlockRules(replacement) == LoadResult::OK);
     CHECK(manager.checkResourceRequest(blockedDomain) == ResourceDecision::ALLOW);
     CHECK(manager.checkResourceRequest({"https://cdn.test/banner", ResourceType::IMAGE}) ==
           ResourceDecision::BLOCK);
