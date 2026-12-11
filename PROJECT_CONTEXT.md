@@ -5,8 +5,8 @@ This file is the shared handoff for Codex IDE and ChatGPT. Start here, then read
 ## Git snapshot and handoff
 
 - **Reviewed branch** — `main`
-- **Checkout baseline** — `14a61dd46d9692ccb580cfbff4159cd7596ab074` (`Sync the Qt address bar with Chromium navigation`)
-- **Application baseline** — `14a61dd46d9692ccb580cfbff4159cd7596ab074`, the source revision reviewed before removing the standalone AdBlock API and package targets.
+- **Checkout baseline** — `58dd1a398b8e78a019c4ccca75d40975ceeb705a` (`Limit the public AdBlock API to the browser SDK`)
+- **Application baseline** — `58dd1a398b8e78a019c4ccca75d40975ceeb705a`, the source revision covered by the Qt, SDK and AdBlock flow diagrams.
 - **SDK version** — `2.4.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
 
 The application baseline identifies the last committed source reviewed here. Share the exact Git revision and any pending local changes so both sessions can discuss the same files.
@@ -50,6 +50,7 @@ flowchart LR
 - **Composition.** The browser build of `sb_sdk` owns `CefRuntime`, `BrowserManager` and a per-instance `SecurityManagerAdapter`. The browser wrapper retains its `CefAdapter`. Each request handler holds shared ownership of the security manager so policy remains accessible while the callback is active. [SDK instance](secure-browser-sdk/src/sdk_core/sdk_instance.h) · [Request handler](secure-browser-sdk/src/cef_adapter/resource_request_handler.cpp)
 - **C facade and CEF adapter.** The adapter handles browser lifecycle and OSR callbacks. It registers a handler for resources so `OnBeforeResourceLoad()` can count decisions in both AdBlock states. [Browser API](secure-browser-sdk/include/secure_browser/browser.h) · [Adapter](secure-browser-sdk/src/cef_adapter/cef_adapter.cpp)
 - **Lifetime and thread.** Initialize and poll CEF on the same thread. Close the browser, keep polling until it reports closed, release the browser handle, shut down CEF, and destroy the SDK. The X11 parent must stay alive until the browser closes. [Handle contract](secure-browser-sdk/include/secure_browser/secure_browser.h) · [Browser contract](secure-browser-sdk/include/secure_browser/browser.h)
+- **Flow diagrams.** The SDK 2.4 guide covers Qt integration, the six CEF handler interfaces, the AdBlock switch, request counts and rule loading. [Qt, SDK and AdBlock flow](docs/qt-sdk-adblock-flow.md)
 
 ## Implemented features
 

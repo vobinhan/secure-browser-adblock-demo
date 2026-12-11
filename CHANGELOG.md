@@ -4,6 +4,7 @@
 
 ### Added
 
+- Documented the Qt and SDK integration, CEF handlers, AdBlock ON/OFF flow, status counters and rule loading for SDK 2.4. [Flow diagrams](docs/qt-sdk-adblock-flow.md)
 - Added a main-frame address callback in SDK 2.3 through `sb_browser_set_address_callback()`.
 - Added a Git-backed handoff for Codex IDE and ChatGPT through `PROJECT_CONTEXT.md`, `CHANGELOG.md`, and `docs/task_status.md`. `AGENTS.md` requires these files to be refreshed after each implementation task.
 - Retained the default, sample, and converted EasyList rule data in `secure-browser-client-qt/rules/` for development reference.
