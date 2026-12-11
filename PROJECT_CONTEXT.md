@@ -5,8 +5,8 @@ This file is the shared handoff for Codex IDE and ChatGPT. Start here, then read
 ## Git snapshot and handoff
 
 - **Reviewed branch** — `main`
-- **Checkout baseline** — `58dd1a398b8e78a019c4ccca75d40975ceeb705a` (`Limit the public AdBlock API to the browser SDK`)
-- **Application baseline** — `58dd1a398b8e78a019c4ccca75d40975ceeb705a`, the source revision covered by the Qt, SDK and AdBlock flow diagrams.
+- **Checkout baseline** — `3cb63b48fe984d908b76b1fa167039b3248b528b` (`Document Qt SDK and AdBlock execution flows`)
+- **Application baseline** — `58dd1a398b8e78a019c4ccca75d40975ceeb705a`, the source revision used for the plugin design plan.
 - **SDK version** — `2.4.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
 
 The application baseline identifies the last committed source reviewed here. Share the exact Git revision and any pending local changes so both sessions can discuss the same files.
@@ -121,6 +121,7 @@ Build the adapter by configuring `secure-browser-sdk/src/security_manager` into 
 
 ## Known limitations and next steps
 
+- The plugin design plan proposes a one-time upgrade to a plugin-ready Core, with a stable C ABI and request, cookie and popup hooks available before the first release. The current SDK links AdBlock directly. [Plugin SDK design plan](docs/plugin-sdk-design-plan.md)
 - CEF browser builds target Linux x86_64. The SDK supports one browser per instance and a single CEF initialization attempt per process after configuration validation.
 - The default Qt rule file contains domain blocks. Requests outside those domains can continue. Ad markup served within the page and empty ad containers can remain visible because the SDK only stores CSS selectors. [Qt AdBlock instructions](secure-browser-client-qt/README.md#chạy-với-adblock)
 - The installed SDK 2.4 passed the CEF callback and browser C API tests. The Qt offscreen check verified the AdBlock switch and request counts. The live Qt run failed to connect to the Xvfb display before initializing Chromium. Full browser navigation, request cancellation on the network and shutdown verification require a supported desktop environment. CSS selectors remain stored for future page integration. [Pending tasks](docs/task_status.md) · [AdBlock design](adblock.md)

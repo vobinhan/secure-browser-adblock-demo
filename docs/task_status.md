@@ -1,9 +1,10 @@
 # Task status
 
-**Reviewed checkout** — `main` at `58dd1a398b8e78a019c4ccca75d40975ceeb705a`, the source revision documented by the Qt, SDK and AdBlock flow diagrams. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
+**Reviewed checkout** — `main` at `3cb63b48fe984d908b76b1fa167039b3248b528b`, with application source at `58dd1a398b8e78a019c4ccca75d40975ceeb705a`. [Project context](../PROJECT_CONTEXT.md) · [Changelog](../CHANGELOG.md)
 
 ## Completed
 
+- Wrote the design and delivery plan for a plugin-ready Core SDK, an AdBlock module in the initial package and future Cookie Control and Popup Blocker modules. Implementation begins with the versioned ABI and CEF hook contract. [Plugin SDK design plan](plugin-sdk-design-plan.md)
 - Documented SDK 2.4 integration from Qt through CEF, handler counts, AdBlock decisions and statistics in both toggle states, and the rule parser and snapshot loader. [Flow diagrams](qt-sdk-adblock-flow.md)
 - Removed standalone AdBlock headers, exports and package libraries. The browser keeps its AdBlock C API and uses the internal C++ loader and matcher directly. The installer clears old AdBlock files from the package prefix.
 - Synchronized the Qt address bar through the SDK 2.3 main-frame address callback. Frame changes from browser history, link clicks and redirects use the same path. Qt preserves an address draft while the field is being edited.
@@ -31,6 +32,7 @@
 
 | Check | Result |
 | --- | --- |
+| Plugin design plan | Checked the proposed extension points against the SDK 2.4 source and validated the Markdown diagrams and local links. The plan defines plugin-only deployment, ABI negotiation and frozen-Core acceptance tests. Implementation and runtime tests are pending. |
 | Qt, SDK and AdBlock flow documentation | Cross-checked seven Mermaid blocks and source links against the SDK 2.4 checkout. The existing installed browser SDK suite passed 4/4, and the existing source-based matcher, loader and security manager suites passed 3/3. |
 | AdBlock packaged with browser only | Rebuilt and reinstalled the bundled 2.4 SDK into the existing stage prefix. The header, libraries and exported targets of the standalone API are absent. The refreshed archive passed SHA-256 and manifest checks. The browser library has the same public C symbol list and SONAME as the prior package. The newly installed package passed 4/4 browser and CEF tests with static and shared linkage. The internal matcher and loader passed 2/2, including an extra check against the saved EasyList file, and the security manager passed 1/1. A fresh core-only install exposes only instance lifecycle and version functions. Qt rebuilt and passed the offscreen AdBlock switch and statistics check against the new package. The live Qt run could not connect to Xvfb. |
 | Address bar and browser history | Rebuilt and reinstalled the SDK 2.3 package and verified the archive checksum. `ctest --test-dir build/sdk-address-tests --output-on-failure` passed 6/6, including the main-frame callback regression for initial replay, navigation events, subframes, unregister and close. Qt rebuilt and linked against that package. The offscreen check verified A → B → Back → A → Forward → B with simulated browser callbacks, then verified a redirect received while editing the address. The live Qt run could not connect to the Xvfb display. |
