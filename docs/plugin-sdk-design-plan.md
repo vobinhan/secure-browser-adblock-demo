@@ -1,5 +1,7 @@
 # Kế hoạch thiết kế SDK browser mở rộng bằng plugin .so
 
+Thiết kế chi tiết được tách thành [HLD kiến trúc Core và plugin](plugin-sdk-hld.md) và [LLD/OOD mô hình lớp, ABI và sequence](plugin-sdk-lld.md).
+
 **Mục tiêu:** phát hành Core SDK cùng AdBlock một lần. Khi bổ sung Cookie Control hoặc Popup Blocker, khách hàng cài plugin `.so` tương ứng vào `plugins/` và khởi động lại ứng dụng. Core SDK, bộ CEF đi kèm và executable của ứng dụng giữ nguyên với các plugin tương thích.
 
 SDK 2.4 hiện ghép trực tiếp object của AdBlock vào thư viện browser. Nó chưa có bộ nạp plugin, hook lọc cookie hay cơ chế quản lý popup được phép mở. Vì vậy, khách hàng dùng SDK 2.4 cần cài **một bản Core hỗ trợ plugin** trước khi áp dụng quy trình chỉ gửi `.so`. Phạm vi phát hành đầu tiên đề xuất là Linux x86_64, cùng mức tương thích hệ thống mà Core công bố. [CMake SDK hiện tại](../secure-browser-sdk/CMakeLists.txt#L58) · [SDK instance](../secure-browser-sdk/src/sdk_core/sdk_instance.h) · [Xử lý popup hiện tại](../secure-browser-sdk/src/cef_adapter/cef_adapter.cpp#L62)

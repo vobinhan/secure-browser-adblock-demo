@@ -3,6 +3,7 @@
 #include "secure_browser/browser.h"
 #include "include/cef_client.h"
 
+#include <atomic>
 #include <memory>
 #include <string>
 
@@ -58,6 +59,7 @@ private:
     void emitAddressChange() const noexcept;
 
     const std::shared_ptr<SecurityManagerAdapter> m_security;
+    const std::shared_ptr<std::atomic<bool>> m_requestsClosing = std::make_shared<std::atomic<bool>>(false);
     sb_viewport_t m_viewport;
     const sb_on_frame_fn m_onFrame;
     void* const m_userData;

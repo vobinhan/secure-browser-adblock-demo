@@ -29,7 +29,11 @@ sb_status_t sb_sdk_adblock_set_enabled(sb_sdk_t* sdk, int enabled)
     if (!sdk || (enabled != 0 && enabled != 1)) {
         return SB_ERROR_ARGUMENT;
     }
-    sdk->m_security->setAdBlockEnabled(enabled == 1);
+    try {
+        sdk->m_security->setAdBlockEnabled(enabled == 1);
+    } catch (...) {
+        return SB_ERROR_INTERNAL;
+    }
     return SB_OK;
 }
 
@@ -39,7 +43,7 @@ sb_status_t sb_sdk_adblock_get_stats(const sb_sdk_t* sdk, sb_sdk_adblock_stats_t
         return SB_ERROR_ARGUMENT;
     }
     stats->blocked_requests = sdk->m_security->getBlockedRequestCount();
-    stats->enabled = sdk->m_security->hasEnabledResourcePolicies();
+    stats->enabled = sdk->m_security->isAdBlockEnabled();
     return SB_OK;
 }
 
@@ -50,6 +54,6 @@ sb_status_t sb_sdk_adblock_get_request_stats(const sb_sdk_t* sdk, sb_sdk_adblock
     }
     stats->blocked_requests = sdk->m_security->getBlockedRequestCount();
     stats->allowed_requests = sdk->m_security->getAllowedRequestCount();
-    stats->enabled = sdk->m_security->hasEnabledResourcePolicies();
+    stats->enabled = sdk->m_security->isAdBlockEnabled();
     return SB_OK;
 }

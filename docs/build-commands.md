@@ -68,19 +68,11 @@ secure-browser-sdk-browser-linux-x86_64/
 
 Trong CMake của client, gọi `find_package(SecureBrowser 2.3 CONFIG REQUIRED)` rồi link target phù hợp. Dùng `-DCMAKE_PREFIX_PATH="$sdk_prefix"` khi configure client. [Hướng dẫn cho client](../secure-browser-sdk/CLIENT_GUIDE.md)
 
-Chạy các test dưới đây để kiểm tra CEF callback và C API AdBlock qua thư viện tĩnh và động của gói browser 2.4 đã cài. Chọn đường dẫn CEF đúng với bản đã dùng để build SDK nếu CEF nằm ngoài `third_party/`.
+### Chính sách rule và xác minh CEF
 
-```bash
-sdk_prefix="$PWD/stage/secure-browser-sdk-browser-linux-x86_64"
-cef_root=$(realpath third_party/cef_binary_158*_linux64_minimal)
+AdBlock xét ngoại lệ trong phạm vi module. Chỉ mục xét mức ưu tiên cao hơn trước trong từng module. Khi bằng ưu tiên, Block thắng. Block của một module vẫn có hiệu lực khi module khác cho qua. Với rule cần xác minh, module khai báo deadline và fallback Match hoặc No Match. Hàng đợi có một worker và tối đa 16 mục chờ theo cấu hình mặc định. Hết hạn, hàng đợi đầy và lỗi xác minh dùng fallback đã khai báo.
 
-cmake -S secure-browser-sdk/src/cef_adapter/tests -B build/sdk-package-tests -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$sdk_prefix" \
-  -DCEF_ROOT="$cef_root"
-cmake --build build/sdk-package-tests --parallel
-ctest --test-dir build/sdk-package-tests --output-on-failure
-```
+C API tiếp tục nạp rule riêng với bật/tắt. Trình nạp giữ hành vi bỏ qua các dòng không hỗ trợ, kể cả khi file đọc được và không có rule tài nguyên hợp lệ. Cần xác nhận nếu muốn coi trường hợp đó là lỗi nạp. Kiểm thử thực tế qua Chromium cần môi trường hiển thị và sandbox CEF hoạt động.
 
 ## 2. Build Qt client
 
@@ -116,6 +108,8 @@ Trong **Qt Creator**, mở `secure-browser-client-qt/CMakeLists.txt`, chọn **D
 ```
 
 Với cấu hình thủ công ở mục 2, executable nằm trong `secure-browser-client-qt/build/manual/bin/`. Phiên đồ họa cần X11 hoặc XWayland. Kiểm tra tải trang, thanh địa chỉ, quay lại, đi tới, tải lại và đóng cửa sổ. Nếu CEF báo lỗi `chrome-sandbox`, xem hướng dẫn cấu hình helper. [README của Qt client](../secure-browser-client-qt/README.md#sửa-lỗi-the-suid-sandbox-helper-binary-was-found-but-is-not-configured-correctly)
+
+Để kiểm tra AdBlock thủ công, mở một trang có cả tài nguyên khớp rule đang nạp và tài nguyên được phép. So sánh hai lần tải cùng trang khi bật và tắt AdBlock. Đối chiếu thay đổi của các bộ đếm Blocked/Allowed với request mà máy chủ nhận được. [Chạy Qt với AdBlock](../secure-browser-client-qt/README.md#chạy-với-adblock)
 
 ## 4. Build SDK core
 

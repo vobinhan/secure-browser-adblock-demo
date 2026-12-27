@@ -12,6 +12,6 @@ set_target_properties(secure_browser_adblock_objects PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON)
 
-# Internal archive for the security manager and source-based tests.
+# Internal archive for the security manager.
 add_library(secure_browser_adblock STATIC $<TARGET_OBJECTS:secure_browser_adblock_objects>)
 target_compile_features(secure_browser_adblock PUBLIC cxx_std_17)

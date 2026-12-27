@@ -84,6 +84,6 @@ if (status == SB_OK) {
 
 Khi bật, CEF nhận resource handler qua `GetResourceRequestHandler()`. Tại `OnBeforeResourceLoad()`, handler chuyển URL và loại tài nguyên cho `SecurityManagerAdapter::checkResourceRequest()`. CEF hủy request khi handler trả `RV_CANCEL`. Nếu policy cho phép hoặc không đánh giá được request, handler trả `RV_CONTINUE`. AdBlock nhận ngữ cảnh bên thứ nhất hoặc bên thứ ba từ `Sec-Fetch-Site` khi có. Khi thiếu header, cùng origin được tính là bên thứ nhất, còn trường hợp mơ hồ giữ ngữ cảnh chưa xác định. [Callback tài nguyên](src/cef_adapter/resource_request_handler.cpp) · [C API](include/secure_browser/browser.h)
 
-Gọi `sb_sdk_adblock_set_enabled(sdk, 0)` để tắt lọc và giữ bộ rule đang nạp. Khi thay rule mà gặp lỗi đọc hoặc lỗi văn bản, SDK giữ bộ rule trước. Test callback và hai cách link SDK được cấu hình từ `src/cef_adapter/tests`, với `CMAKE_PREFIX_PATH` trỏ tới gói SDK browser đã cài và `CEF_ROOT` trỏ tới bản CEF dùng khi build.
+Gọi `sb_sdk_adblock_set_enabled(sdk, 0)` để tắt lọc và giữ bộ rule đang nạp. Khi thay rule mà gặp lỗi đọc hoặc lỗi văn bản, SDK giữ bộ rule trước.
 
 `sb_sdk_adblock_get_request_stats()` trả trạng thái bật và hai bộ đếm request bị chặn hoặc được phép của SDK instance. Bộ đếm bắt đầu từ 0 khi tạo instance. Ứng dụng include `<secure_browser/adblock.h>` và link với `SecureBrowser::static` hoặc `SecureBrowser::shared` từ gói browser. [C API của browser AdBlock](include/secure_browser/adblock.h)

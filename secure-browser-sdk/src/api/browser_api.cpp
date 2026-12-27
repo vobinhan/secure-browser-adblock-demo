@@ -99,6 +99,7 @@ sb_status_t sb_runtime_shutdown(sb_sdk_t* sdk) {
     const auto status = sdk->m_runtime.getThreadStatus();
     if (status != SB_OK) return status;
     if (sdk->m_browsers.hasBrowser()) return SB_ERROR_STATE;
+    sdk->m_security->stopVerification();
     return sdk->m_runtime.shutdown();
 }
 

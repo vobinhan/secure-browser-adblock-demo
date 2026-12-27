@@ -20,6 +20,7 @@ sb_status_t sb_sdk_create(const sb_sdk_config_t*, sb_sdk_t** sdk) {
 void sb_sdk_destroy(sb_sdk_t* sdk) {
 #ifdef SB_WITH_CEF
     if (sdk && sdk->m_runtime.isInitialized()) return;
+    if (sdk) sdk->m_security->stopVerification();
 #endif
     delete sdk;
 }

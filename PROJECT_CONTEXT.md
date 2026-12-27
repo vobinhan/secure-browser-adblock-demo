@@ -5,8 +5,8 @@ This file is the shared handoff for Codex IDE and ChatGPT. Start here, then read
 ## Git snapshot and handoff
 
 - **Reviewed branch** — `main`
-- **Checkout baseline** — `3cb63b48fe984d908b76b1fa167039b3248b528b` (`Document Qt SDK and AdBlock execution flows`)
-- **Application baseline** — `58dd1a398b8e78a019c4ccca75d40975ceeb705a`, the source revision used for the plugin design plan.
+- **Checkout baseline** — `5c6835383988b2873c8bbf4802cc8541632b9256` (`Plan a plugin-ready browser SDK and stable C ABI`)
+- **Application baseline** — `58dd1a398b8e78a019c4ccca75d40975ceeb705a`, the last committed application revision. These Git revisions are the baselines for the pending rule index, CEF verification and test removal changes.
 - **SDK version** — `2.4.0` [SDK CMake project](secure-browser-sdk/CMakeLists.txt)
 
 The application baseline identifies the last committed source reviewed here. Share the exact Git revision and any pending local changes so both sessions can discuss the same files.
@@ -43,8 +43,11 @@ flowchart LR
     Adapter --> Request["ResourceRequestHandler"]
     SDK --> Security["SecurityManagerAdapter"]
     Request -->|checkResourceRequest| Security
-    Security --> AdBlock["AdBlock"]
-    Request -->|RV_CONTINUE or RV_CANCEL| CEF
+    AdBlock["AdBlock parser and loader"] -->|configured resource rules| Security
+    Security --> Index["Immutable resource rule index"]
+    Request -->|RV_CONTINUE, RV_CANCEL or RV_CONTINUE_ASYNC| CEF
+    Security --> Worker["Verification worker"]
+    Worker -->|verification result posted to CEF I/O| Request
 ```
 
 - **Composition.** The browser build of `sb_sdk` owns `CefRuntime`, `BrowserManager` and a per-instance `SecurityManagerAdapter`. The browser wrapper retains its `CefAdapter`. Each request handler holds shared ownership of the security manager so policy remains accessible while the callback is active. [SDK instance](secure-browser-sdk/src/sdk_core/sdk_instance.h) · [Request handler](secure-browser-sdk/src/cef_adapter/resource_request_handler.cpp)
@@ -68,7 +71,7 @@ The internal C++17 AdBlock module under `secure-browser-sdk/src/security_manager
 
 `getStorage()` reads the active rule set into a named snapshot using `std::atomic_load()` with its default sequentially consistent ordering. Reload publishes the immutable snapshot with an atomic release store. [AdBlock loader](secure-browser-sdk/src/security_manager/adblock/rule_loader.cpp)
 
-`SecurityManagerAdapter` acquires one snapshot and calls `AdBlockMatcher::shouldBlock()`, which extracts the HTTP(S) hostname and ignores URL fragments. Matching order is domain exception → URL exception → blocked domain → blocked URL. Domain lookups respect subdomain boundaries. URL patterns support case-sensitive substrings and host anchors with all required option bits present. The parser skips unsupported wildcard and regex filters. CSS selectors remain available in the snapshot for later integration. [Matcher](secure-browser-sdk/src/security_manager/adblock/rule_matcher.cpp)
+`SecurityManagerAdapter` compiles AdBlock's domain and URL rules into the common resource index. Lookups normalize the HTTP(S) host, ignore URL fragments and preserve the order domain exception → URL exception → blocked domain → blocked URL. Domain buckets respect subdomain boundaries. URL patterns use case-sensitive substring matching or host anchors, with all required option bits present. The parser skips unsupported wildcard and regex filters and still parses cosmetic selectors. The network index contains resource rules. [Rule index](secure-browser-sdk/src/security_manager/rule_index.cpp) · [Matcher](secure-browser-sdk/src/security_manager/adblock/rule_matcher.cpp)
 
 The browser SDK has SONAME `libsecure_browser.so.2`. SDK 2.4 publishes AdBlock through `<secure_browser/adblock.h>` and the browser SDK libraries. `sb_sdk_adblock_get_request_stats()` reports both request counts and the toggle state. `sb_sdk_adblock_get_stats()` keeps its ABI. Counts accumulate per SDK instance across navigation, toggles and rule reloads. The core-only package exposes instance lifecycle and version functions. [Browser AdBlock C header](secure-browser-sdk/include/secure_browser/adblock.h)
 
@@ -76,7 +79,9 @@ SDK 2.3 adds `sb_browser_set_address_callback()`. `CefAdapter::OnAddressChange()
 
 ## Security manager adapter
 
-`SecurityManagerAdapter` owns its `AdBlockLoader` by value. AdBlock starts disabled. The CEF handler fast-paths observed requests to Allowed while filtering is off. With filtering on, the handler maps URL, resource type and party context before calling `checkResourceRequest()`. Party context uses `Sec-Fetch-Site` when available, with a same-origin fallback and an unknown state for ambiguous requests. CEF receives `RV_CANCEL` for block and `RV_CONTINUE` for allow. The counters report decisions at the resource callback. Additional resource policies belong in `checkResourceRequest()` after the AdBlock check. [Adapter header](secure-browser-sdk/src/security_manager/security_manager_adapter.h) · [CEF callback](secure-browser-sdk/src/cef_adapter/resource_request_handler.cpp)
+AdBlock starts disabled. The C API loads rules separately from toggling them. Load and toggle serialize on a writer mutex. A successful operation publishes one immutable index with enabled modules and their resource rules. The request path loads one index reference without taking the writer mutex. A saved reference remains valid through reload, toggle and deferred verification. [Security manager](secure-browser-sdk/src/security_manager/security_manager_adapter.cpp)
+
+The CEF handler maps URL, resource type and party context before dispatch. Party context uses `Sec-Fetch-Site`, with a same-origin fallback and an unknown state for ambiguous requests. The final decision is Allow or Block. A rule with a conditional match can instead defer its request using `RV_CONTINUE_ASYNC`. The worker supplies Match or No Match and the manager resumes evaluation on the saved index. Each verification declares a deadline and fallback, and CEF completes the request on its I/O thread. [CEF request handler](secure-browser-sdk/src/cef_adapter/resource_request_handler.cpp) · [Continuation](secure-browser-sdk/src/cef_adapter/resource_verification.cpp)
 
 ## Source layout
 
@@ -87,16 +92,15 @@ SDK 2.3 adds `sb_browser_set_address_callback()`. `CefAdapter::OnAddressChange()
 | `secure-browser-sdk/src/api/`, `secure-browser-sdk/src/sdk_core/` | Public C API implementations, private SDK handle and SDK Core build. |
 | `secure-browser-sdk/src/cef_runtime/` | CEF startup, message loop, shutdown and subprocess entry point. |
 | `secure-browser-sdk/src/browser_manager/` | Browser ownership and creation in native child, separate window and OSR modes. |
-| `secure-browser-sdk/src/cef_adapter/` | CEF lifecycle, OSR frame delivery and resource callbacks. The installed package tests have a separate CMake entry point under `tests/`. |
+| `secure-browser-sdk/src/cef_adapter/` | CEF lifecycle, OSR frame delivery and resource callbacks. |
 | `secure-browser-sdk/cmake/` | CEF discovery and the installed CMake package. |
-| `secure-browser-sdk/src/security_manager/` | Security module ownership, request dispatch, and an independent CMake test entry point in `tests/`. |
+| `secure-browser-sdk/src/security_manager/` | Security module ownership, rule indexing, request dispatch and verification worker. |
 | `secure-browser-sdk/src/security_manager/adblock/` | Internal AdBlock rule parser, snapshot loader and request matcher. |
-| `secure-browser-sdk/src/security_manager/adblock/tests/` | Independent CMake entry point for C++ matcher and loader tests. |
 | `secure-browser-client-qt/ui/` | Qt source and Designer form. `AdBlockSwitch` draws the toggle and uses Qt checkbox interaction. |
 | `secure-browser-client-qt/rules/` | Local default EasyList domain snapshot and alternative rule files. Both the snapshot and the local VnExpress list cover `scdn.eclick.vn`. |
 | `scripts/`, `docs/` | SDK build/install commands and implementation context. |
 
-## Build and test
+## Build and manual verification
 
 Run from the repository root. The browser package needs CMake 3.24 or newer, Ninja, C++20, CEF 158 minimal, and X11 development files on Linux x86_64. Qt needs Qt 6.2 Widgets or newer and an X11 or XWayland display at runtime. [Build commands](docs/build-commands.md)
 
@@ -115,13 +119,12 @@ Use `-DSB_BUILD_BROWSER=OFF` for the C++17 core-only SDK. The four SDK component
 
 The demo build uses the installed `stage/secure-browser-sdk-browser-linux-x86_64/` package. The companion `.tar.gz` and SHA-256 file use the same platform-only package name. Full SDK versions remain in CMake compatibility metadata. Shared-library filenames use their ABI SONAMEs. Client development uses the extracted SDK as its CMake prefix. [Client guide](secure-browser-sdk/CLIENT_GUIDE.md)
 
-The AdBlock module CMake project produces an internal static archive for development. To run tests, configure `secure-browser-sdk/src/security_manager/adblock/tests` into `build/adblock-tests`, build it, and run `ctest --test-dir build/adblock-tests --output-on-failure`. Each future policy can use its own module CMake file. [Internal AdBlock guide](secure-browser-sdk/src/security_manager/adblock/README.md)
-
-Build the adapter by configuring `secure-browser-sdk/src/security_manager` into `build/adapter-library`. For its tests, configure `secure-browser-sdk/src/security_manager/tests` into `build/adapter-tests`, build, and run `ctest --test-dir build/adapter-tests --output-on-failure`. The adapter links the AdBlock module through its CMake target. [Verification](docs/task_status.md)
+The AdBlock module provides a development archive. The security manager links it through its CMake target. The repository's automated test projects have been removed. Verify changes by building the SDK, linking the Qt client against its installed package and exercising navigation and filtering on a desktop. [Build and manual checks](docs/build-commands.md)
 
 ## Known limitations and next steps
 
-- The plugin design plan proposes a one-time upgrade to a plugin-ready Core, with a stable C ABI and request, cookie and popup hooks available before the first release. The current SDK links AdBlock directly. [Plugin SDK design plan](docs/plugin-sdk-design-plan.md)
+- The isolated plugin refactor copy was removed. The current SDK links AdBlock directly. The plugin architecture is documented as a proposal. [Plugin SDK design plan](docs/plugin-sdk-design-plan.md) · [HLD](docs/plugin-sdk-hld.md) · [LLD/OOD](docs/plugin-sdk-lld.md)
+- AdBlock is the production resource policy. More than one module, deferred verification, and fallback behavior were previously exercised with test policies in the removed suites. Production policy owners must define the verification deadline, fallback and any wider exception scope before registering a new policy. [Verification](docs/task_status.md)
 - CEF browser builds target Linux x86_64. The SDK supports one browser per instance and a single CEF initialization attempt per process after configuration validation.
 - The default Qt rule file contains domain blocks. Requests outside those domains can continue. Ad markup served within the page and empty ad containers can remain visible because the SDK only stores CSS selectors. [Qt AdBlock instructions](secure-browser-client-qt/README.md#chạy-với-adblock)
 - The installed SDK 2.4 passed the CEF callback and browser C API tests. The Qt offscreen check verified the AdBlock switch and request counts. The live Qt run failed to connect to the Xvfb display before initializing Chromium. Full browser navigation, request cancellation on the network and shutdown verification require a supported desktop environment. CSS selectors remain stored for future page integration. [Pending tasks](docs/task_status.md) · [AdBlock design](adblock.md)

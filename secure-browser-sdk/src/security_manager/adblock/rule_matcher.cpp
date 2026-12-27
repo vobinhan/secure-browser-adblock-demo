@@ -4,12 +4,13 @@
 #include <algorithm>
 
 namespace sb::adblock {
-namespace {
 
 bool hasParentDomains(std::string_view domain)
 {
     return domain.find_first_not_of("0123456789.") != std::string_view::npos;
 }
+
+namespace {
 
 bool matchesDomain(std::string_view host, std::string_view domain)
 {
@@ -48,17 +49,22 @@ bool matchesUrlRules(std::string_view url, std::string_view domain, std::uint32_
                      const std::vector<UrlRule>& rules)
 {
     return std::any_of(rules.begin(), rules.end(), [&](const UrlRule& rule) {
-        if ((rule.options & options) != rule.options) {
-            return false;
-        }
-        if (rule.isDomainAnchor) {
-            return matchesDomain(domain, rule.pattern);
-        }
-        return url.find(rule.pattern) != std::string_view::npos;
+        return matchesUrlRule(url, domain, options, rule);
     });
 }
 
 } // namespace
+
+bool matchesUrlRule(std::string_view url, std::string_view domain, std::uint32_t options, const UrlRule& rule)
+{
+    if ((rule.options & options) != rule.options) {
+        return false;
+    }
+    if (rule.isDomainAnchor) {
+        return matchesDomain(domain, rule.pattern);
+    }
+    return url.find(rule.pattern) != std::string_view::npos;
+}
 
 AdBlockMatcher::AdBlockMatcher(const RuleStorage& storage) : m_storage(storage)
 {

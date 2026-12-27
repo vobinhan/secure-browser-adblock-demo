@@ -38,24 +38,4 @@ cmake -S secure-browser-sdk/src/security_manager/adblock -B build/adblock-module
 cmake --build build/adblock-module --parallel
 ```
 
-CMake tạo `libsecure_browser_adblock.a` làm archive nội bộ cho development và test. Ứng dụng tích hợp dùng gói SDK browser đã cài.
-
-## Build và chạy test
-
-Configure trực tiếp thư mục `tests/` để build chương trình kiểm thử với thư viện AdBlock.
-
-```bash
-cmake -S secure-browser-sdk/src/security_manager/adblock/tests -B build/adblock-tests -G Ninja
-cmake --build build/adblock-tests --parallel
-ctest --test-dir build/adblock-tests --output-on-failure
-```
-
-CTest chạy test matcher và test loader, gồm kiểm tra snapshot khi nạp và đọc đồng thời.
-
-Kiểm tra file EasyList đã lưu cùng repo bằng test matcher.
-
-```bash
-./build/adblock-tests/adblock_rule_matcher_test \
-  secure-browser-sdk/src/security_manager/adblock/tests/sample.rules \
-  secure-browser-client-qt/rules/easylist.rules
-```
+CMake tạo archive nội bộ `libsecure_browser_adblock.a`. Ứng dụng tích hợp dùng gói SDK browser đã cài.

@@ -14,7 +14,7 @@ CefRefPtr<CefResourceRequestHandler> CefAdapter::GetResourceRequestHandler(
     bool, bool, const CefString& initiator, bool&)
 {
     try {
-        return new ResourceRequestHandler(m_security, initiator);
+        return new ResourceRequestHandler(m_security, initiator, m_requestsClosing);
     } catch (...) {
         return nullptr;
     }
@@ -25,6 +25,7 @@ void CefAdapter::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
 }
 
 void CefAdapter::OnBeforeClose(CefRefPtr<CefBrowser>) {
+    m_requestsClosing->store(true);
     m_browser = nullptr;
     m_isClosed = true;
 }
@@ -123,6 +124,7 @@ void CefAdapter::setViewport(const sb_viewport_t& viewport) {
 void CefAdapter::close() {
     if (const auto browser = getActiveBrowser()) {
         m_isClosing = true;
+        m_requestsClosing->store(true);
         browser->GetHost()->CloseBrowser(true);
     }
 }

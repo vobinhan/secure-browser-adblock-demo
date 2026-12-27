@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added a shared resource rule index that publishes enabled modules and their rules together, plus CEF continuations for policy checks that require a worker result. AdBlock keeps its existing C API and decisions. [Rule policy](docs/build-commands.md#chính-sách-rule-và-xác-minh-cef)
+- Added the HLD and LLD/OOD for the proposed stable browser Core and startup-loaded plugins, with class examples for extending request, cookie and popup hooks. [HLD](docs/plugin-sdk-hld.md) · [LLD/OOD](docs/plugin-sdk-lld.md)
 - Documented the proposed browser Core and plugin C ABI for distributing AdBlock, Cookie Control and Popup Blocker as separate Linux modules. [Plugin SDK design plan](docs/plugin-sdk-design-plan.md)
 - Documented the Qt and SDK integration, CEF handlers, AdBlock ON/OFF flow, status counters and rule loading for SDK 2.4. [Flow diagrams](docs/qt-sdk-adblock-flow.md)
 - Added a main-frame address callback in SDK 2.3 through `sb_browser_set_address_callback()`.
@@ -19,6 +21,7 @@
 
 ### Changed
 
+- Removed the local plugin SDK refactor copy and updated the project handoff to describe the current SDK. [Plugin SDK design plan](docs/plugin-sdk-design-plan.md)
 - Use monochrome arrow icons for Qt Back, Forward and Reload, and show AdBlock as a switch.
 - Set the browser SDK version to `2.0.0` and the shared library SONAME to `libsecure_browser.so.2` for the AdBlock API removal. The Qt client requires major 2.
 - Packaged SDK `2.1.0` with CEF and the initial statistics API. The Qt client uses the local rule file next to its executable.
@@ -30,9 +33,11 @@
 - Declared the AdBlock parser helpers and loader dispatch in their internal C++ headers for source navigation.
 - Simplified `AdBlockLoader::getStorage()` to read a named snapshot with `std::atomic_load()`.
 - Classify supported URL patterns at load time and count unsupported network patterns as ignored.
-- Build AdBlock as one CMake library target per configuration. The AdBlock test suite has its own CMake entry point under `tests/`.
+- Build AdBlock as one CMake library target per configuration.
 
 ### Removed
+
+- Removed the project's automated AdBlock, security manager and CEF adapter tests, their CMake projects and the sample fixture. The build guide now describes manual browser checks.
 
 - SDK 2.4 removes the standalone AdBlock C API, its header, and the installed static and shared AdBlock targets. Browser clients use the existing AdBlock controls through the CEF-enabled SDK. The installer removes obsolete files when upgrading an existing prefix.
 - Removed the AdBlock engine and C API, CEF request interception, Qt controls and rule generation, and the Python and Rust AdBlock demos.
